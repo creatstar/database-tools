@@ -24,7 +24,7 @@ function sshUpdate() {
 
 function check_node_connection() {
     if ! sshcheck "$1" "pwd" &>/dev/null; then
-        echo_color red "${1} 节点免密未打通"
+        echo_color red "SSH passwordless authentication not configured for node ${1}"
         return 1
     fi
     return 0
@@ -33,12 +33,12 @@ function check_node_connection() {
 function recheck() {
     local hostname=$1
     local pid=$2
-    
-    echo_color yellow "检查 ${hostname} 节点的 core 打印开关:"
-    echo_color blue "当前进程限制:"
+
+    echo_color yellow "Checking core dump switch on node ${hostname}:"
+    echo_color blue "Current process limits:"
     sshcheck "$hostname" "cat /proc/$pid/limits | grep \"Max core file size\" | grep -v grep | awk '{print \"Soft Limit:\" \$5, \"Hard Limit:\" \$6}'"
-    
-    echo_color blue "limits.conf 设置:"
+
+    echo_color blue "limits.conf settings:"
     sshcheck "$hostname" 'grep "^.*soft.*core" /etc/security/limits.conf | grep -v \#'
     sshcheck "$hostname" 'grep "^.*hard.*core" /etc/security/limits.conf | grep -v \#'
 }
@@ -46,30 +46,30 @@ function recheck() {
 # Toggle the core printing switch
 function change_core_set() {
     local hostname=$1
-    
-    echo_color yellow "正在更改 ${hostname} 节点的 core 打印开关..."
-    
-    # 获取BE进程ID
+
+    echo_color yellow "Changing core dump switch on node ${hostname}..."
+
+    # Get BE process ID
     local be_pid=$(sshcheck "$hostname" "ps -ef | grep /lib/starrocks_be | grep -v grep | awk -F\" \" '{print \$2}' | head -n 1")
     local super_pid=$(sshcheck "$hostname" "ps -ef | grep /lib/starrocks_be | grep -v grep | awk -F\" \" '{print \$3}' | head -n 1")
-    
-    # 如果未找到BE进程，尝试查找start_be.sh进程
+
+    # If BE process not found, try to find start_be.sh process
     if [ -z "$be_pid" ]; then
         be_pid=$(sshcheck "$hostname" "ps -ef | grep /bin/start_be.sh | grep -v grep | awk -F\" \" '{print \$2}' | head -n 1")
         super_pid=$(sshcheck "$hostname" "ps -ef | grep /bin/start_be.sh | grep -v grep | awk -F\" \" '{print \$3}' | head -n 1")
     fi
-    
-    # 验证是否找到进程ID
+
+    # Verify that process ID was found
     if [ -z "$be_pid" ]; then
-        echo_color red "未找到BE进程或start_be.sh进程"
+        echo_color red "BE process or start_be.sh process not found"
         return 1
     fi
-    
-    # 动态修改BE进程和supervisor进程的core输出限制
+
+    # Dynamically modify core output limit for BE process and supervisor process
     sshUpdate "$hostname" "prlimit -p ${be_pid} --core=0"
     sshUpdate "$hostname" "prlimit -p ${super_pid} --core=0"
-    
-    # 备份并修改配置文件
+
+    # Backup and modify configuration file
     sshUpdate "$hostname" 'sudo cp /etc/security/limits.conf /etc/security/limits.conf.bak'
     
     if [[ -z $(sshcheck "$hostname" 'grep "^.*soft.*core" /etc/security/limits.conf') ]]; then
@@ -84,189 +84,189 @@ function change_core_set() {
         sshUpdate "$hostname" 'sudo sed -i "/hard.*core/s/unlimited/0/" /etc/security/limits.conf'
     fi
     
-    # 检查配置
+    # Check configuration
     recheck "$hostname" "$be_pid"
 }
 
-# 向be.conf中增加配置
+# Add configuration to be.conf
 function addConf2BEs() {
     local hostname=$1
     local config=$2
-    
-    echo_color yellow "正在向 ${hostname} 节点的be.conf添加配置..."
-    
-    # 获取BE路径
+
+    echo_color yellow "Adding configuration to be.conf on node ${hostname}..."
+
+    # Get BE path
     local be_path=$(sshcheck "$hostname" "ps -ef | grep starrocks_be | grep -v grep | grep -v gdb | awk '{print \$8}' | sed 's/\/lib.*//' | head -n 1")
     be_path=$(echo "$be_path" | awk '{print $NF}')
-    
+
     if [ -z "$be_path" ]; then
-        echo_color red "无法确定BE路径"
+        echo_color red "Unable to determine BE path"
         return 1
     fi
-    
+
     local conf_path="${be_path}/conf/be.conf"
-    local backup_path="${conf_path}_$(date +%Y%m%d)" 
-    
-    # 创建备份
-    echo_color blue "正在备份原始配置文件..."
+    local backup_path="${conf_path}_$(date +%Y%m%d)"
+
+    # Create backup
+    echo_color blue "Backing up original configuration file..."
     if ! sshUpdate "$hostname" "sudo cp -f ${conf_path} ${backup_path}"; then
-        echo_color red "备份失败，取消操作"
+        echo_color red "Backup failed, canceling operation"
         return 1
     fi
-    echo_color green "配置文件已备份至: ${backup_path}"
-    
-    # 添加配置
-    echo_color blue "正在添加新配置..."
+    echo_color green "Configuration file backed up to: ${backup_path}"
+
+    # Add configuration
+    echo_color blue "Adding new configuration..."
     if ! sshUpdate "$hostname" "echo '${config}' | sudo tee -a ${conf_path}"; then
-        echo_color red "配置添加失败，尝试恢复原文件"
+        echo_color red "Failed to add configuration, attempting to restore original file"
         sshUpdate "$hostname" "sudo cp -f ${backup_path} ${conf_path}"
         return 1
     fi
-    
-    # 验证配置是否添加成功
-    echo_color blue "正在验证配置..."
+
+    # Verify that configuration was added successfully
+    echo_color blue "Verifying configuration..."
     if sshcheck "$hostname" "grep -q '${config}' ${conf_path}"; then
-        echo_color green "配置已成功添加到 ${conf_path}"
+        echo_color green "Configuration successfully added to ${conf_path}"
     else
-        echo_color red "配置验证失败，恢复原文件"
+        echo_color red "Configuration verification failed, restoring original file"
         sshUpdate "$hostname" "sudo cp -f ${backup_path} ${conf_path}"
         return 1
     fi
 }
 
-# 搜索BE日志 - 支持传入搜索参数
+# Search BE logs - supports passing search parameters
 function grep_be_log() {
     local hostname=$1
     local search_pattern=$2
-    
+
     echo_color yellow "checking ${hostname} be.out..."
 
-    # 如果未提供搜索模式，使用默认值
+    # If no search pattern provided, use default value
     if [ -z "$search_pattern" ]; then
         search_pattern="bc4df468-3fae-11f0-8d8f-58a2e1a95f4c"
     fi
-    
-    echo_color yellow "正在搜索 ${hostname} 节点的BE日志（模式: ${search_pattern}）..."
-    
-    # 获取BE路径
+
+    echo_color yellow "Searching BE logs on node ${hostname} (pattern: ${search_pattern})..."
+
+    # Get BE path
     local be_path=$(sshcheck "$hostname" "ps -ef | grep starrocks_be | grep -v grep | grep -v gdb | sed 's/\/lib.*//' | head -n 1")
     be_path=$(echo "$be_path" | awk '{print $NF}')
-    
+
     if [ -z "$be_path" ]; then
-        echo_color red "无法确定BE路径"
+        echo_color red "Unable to determine BE path"
         return 1
     fi
-    
+
     local log_path="${be_path}/log/be.out"
-    
-    # 搜索日志
+
+    # Search logs
     local result=$(sshcheck "$hostname" "grep -a '${search_pattern}' ${log_path}")
-    
+
     if [ -n "$result" ]; then
-        echo_color green "${hostname}: 找到匹配项"
+        echo_color green "${hostname}: Match found"
         echo "$result"
     else
-        echo_color red "${hostname}: 未找到匹配项"
+        echo_color red "${hostname}: No match found"
     fi
 }
 
-# 解析 StarRocks BE 节点的崩溃和启动时间
+# Parse StarRocks BE node crash and startup times
 function parse_starrocks_times() {
     local hostname="$1"
-   # 获取BE路径
+   # Get BE path
     local be_path=$(sshcheck "$hostname" "ps -ef | grep starrocks_be | grep -v grep | grep -v gdb | sed 's/\/lib.*//' | head -n 1")
     be_path=$(echo "$be_path" | awk '{print $NF}')
     if [ -z "$be_path" ]; then
-        echo_color red "无法确定BE路径"
+        echo_color red "Unable to determine BE path"
         return 1
     fi
     local log_path="${be_path}/log/be.out"
-    # 获取最近一次崩溃时间
+    # Get most recent crash time
     local last_crash_timestamp=$(sshcheck "$hostname" "grep -a -o 'Aborted at [0-9]*' \"$log_path\" | tail -1 | awk '{print \$3}'")
-    # 获取最近一次启动时间
+    # Get most recent startup time
     local last_start_time=$(sshcheck "$hostname" "grep -a  'start time: ' \"$log_path\" | tail -1")
-    # 检查是否找到崩溃时间
+    # Check if crash time was found
     if [ -z "$last_crash_timestamp" ]; then
-        echo "未找到崩溃时间信息"
+        echo "Crash time information not found"
     else
-        # 转换时间戳为可读格式
+        # Convert timestamp to readable format
         local crash_time=$(sshcheck "$hostname" "date -d \"@$last_crash_timestamp\" +\"%Y-%m-%d %H:%M:%S\"")
     fi
-    # 检查是否找到启动时间
+    # Check if startup time was found
     if [ -z "$last_start_time" ]; then
-        echo "未找到启动时间信息"
+        echo "Startup time information not found"
     else
-            # 手动解析时间字符串
+            # Manually parse time string
             local ampm=$(echo $last_start_time | awk '{print $7}')
             local time=$(echo $last_start_time | awk '{print $6}')
 
-            
-            # 转换12小时制为24小时制
+
+            # Convert 12-hour format to 24-hour format
             local hour=$(echo $time | cut -d: -f1)
             local min=$(echo $time | cut -d: -f2)
             local sec=$(echo $time | cut -d: -f3)
-            
+
             if [ "$ampm" = "PM" ] && [ "$hour" -lt 12 ]; then
                 hour=$((10#$hour + 12))
             elif [ "$ampm" = "AM" ] && [ "$hour" -eq 12 ]; then
                 hour="00"
             fi
 
-            # 重建标准格式
+            # Rebuild standard format
             start_time="${hour}:${min}:${sec}"
     fi
     echo ${hostname} ${crash_time} ${start_time}
     return 0
 }
 
-# 显示帮助信息
+# Display help information
 function show_help() {
-    echo "用法: $0 [选项] <节点列表文件>"
-    echo "选项:"
-    echo "  -c          更改 core 打印开关"
-    echo "  -l <模式>   搜索BE日志，指定搜索模式（默认: bc4df468-3fae-11f0-8d8f-58a2e1a95f4c）"
-    echo "  -a          添加配置到BE"
-    echo "  -t          解析BE崩溃和启动时间"
-    echo "  -h          显示此帮助信息"
+    echo "Usage: $0 [options] <node_list_file>"
+    echo "Options:"
+    echo "  -c          Change core dump switch"
+    echo "  -l <pattern>   Search BE logs with specified pattern (default: bc4df468-3fae-11f0-8d8f-58a2e1a95f4c)"
+    echo "  -a          Add configuration to BE"
+    echo "  -t          Parse BE crash and startup times"
+    echo "  -h          Display this help message"
     echo
-    echo "示例:"
-    echo "  $0 -c nodes.txt                  # 更改所有节点的 core 打印开关"
-    echo "  $0 -l 'ERROR' nodes.txt          # 搜索所有节点BE日志中的'ERROR'"
-    echo "  $0 -l nodes.txt                  # 使用默认模式搜索BE日志"
-    echo "  $0 -a 'new_config' nodes.txt  # 向所有节点添加新配置"
-    echo "  $0 -t nodes.txt                # 解析所有节点BE崩溃和启动时间"
+    echo "Examples:"
+    echo "  $0 -c nodes.txt                  # Change core dump switch on all nodes"
+    echo "  $0 -l 'ERROR' nodes.txt          # Search for 'ERROR' in BE logs on all nodes"
+    echo "  $0 -l nodes.txt                  # Search BE logs using default pattern"
+    echo "  $0 -a 'new_config' nodes.txt  # Add new configuration to all nodes"
+    echo "  $0 -t nodes.txt                # Parse BE crash and startup times on all nodes"
 }
 
-# 主函数：根据参数对节点执行指定操作
+# Main function: Execute specified operation on nodes based on parameters
 function changeByPid() {
     local action=$1
     local param=$2
     local node_file=$3
-    
-    # 检查节点列表文件是否存在
+
+    # Check if node list file exists
     if [ ! -f "$node_file" ]; then
-        echo_color red "错误: 文件 $node_file 不存在!"
+        echo_color red "Error: File $node_file does not exist!"
         exit 1
     fi
-    
-    # 读取节点列表
+
+    # Read node list
     local node_list=$(cat "$node_file")
-    
-    # 如果使用逗号分隔符，则进行处理
+
+    # If using comma separator, process it
     if [[ -n $(echo "$node_list" | grep ',') ]]; then
         node_list=${node_list//,/ }
     fi
-    
-    # 对每个节点执行指定操作
+
+    # Execute specified operation on each node
     for hostname in $node_list; do
         echo
-        
-        # 检查节点连接
+
+        # Check node connection
         if ! check_node_connection "$hostname"; then
             continue
         fi
-        
-        # 根据选择的操作执行相应的函数
+
+        # Execute corresponding function based on selected operation
         case "$action" in
             "change_core_set")
                 change_core_set "$hostname"
@@ -292,7 +292,7 @@ function changeByPid() {
     done
 }
 
-# 解析命令行参数
+# Parse command line arguments
 action=""
 param=""
 file=""
@@ -318,36 +318,36 @@ while getopts "cl:a:p:th" opt; do
             exit 0
             ;;
         \?)
-            echo "无效选项: -$OPTARG" >&2
+            echo "Invalid option: -$OPTARG" >&2
             show_help
             exit 1
             ;;
         :)
-            echo "选项 -$OPTARG 需要参数" >&2
+            echo "Option -$OPTARG requires an argument" >&2
             show_help
             exit 1
             ;;
     esac
 done
 
-# 获取节点列表文件
+# Get node list file
 shift $((OPTIND-1))
 file="$1"
 
-# 验证参数
+# Validate parameters
 if [ -z "$action" ]; then
-    echo_color red "错误: 必须指定操作选项 (-c, -l, -a.-t)"
+    echo_color red "Error: Must specify an operation option (-c, -l, -a, -t)"
     show_help
     exit 1
 fi
 
 if [ -z "$file" ]; then
-    echo_color red "错误: 必须指定节点列表文件"
+    echo_color red "Error: Must specify a node list file"
     show_help
     exit 1
 fi
 
-# 执行主函数，明确传递所有参数
+# Execute main function, explicitly passing all parameters
 changeByPid "$action" "$param" "$file"
 
 exit 0

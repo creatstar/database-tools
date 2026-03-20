@@ -1,41 +1,41 @@
 #!/bin/bash
 
-# ip,默认本地
+# IP, default to localhost
 host=127.0.0.1
-# 端口,默认9030
+# Port, default to 9030
 port=9030
-# 数据库用户名,默认root
+# Database username, default to root
 sr_user=root
-# 数据库密码
+# Database password
 sr_password=""
-#当前执行脚本的用户
+# Current user executing the script
 exe_user=$(whoami)
-# 执行操作
+# Operation to execute
 opt_flag=""
 
 if [[ $1 = "--help" ]]; then
-    #输出使用信息
+    # Output usage information
     echo "----------------------------------------------------------------------------------------------"
-    echo "| 注   意： 请到 manager 部署节点执行该脚本                                                  |"
+    echo "| NOTE: Please execute this script on the manager deployment node                           |"
     echo "----------------------------------------------------------------------------------------------"
-    echo "| 输入参数：                                                                                 |"
+    echo "| Input Parameters:                                                                          |"
     echo "----------------------------------------------------------------------------------------------"
-    echo "|   -h 指定SR集群节点IP      |  默认: 127.0.0.1                                   |  非必输  |"
-    echo "|   -P 指定SR集群Query 端口  |  默认: 9030                                        |  非必输  |"
-    echo "|   -u SR 集群用户名         |  默认: root                                        |  非必输  |"
-    echo "|   -p 指定 SR 集群密码      |  默认为空,为空时请勿添加该参数                     |  非必输  |"
+    echo "|   -h Specify SR cluster node IP    |  Default: 127.0.0.1                       |  Optional |"
+    echo "|   -P Specify SR cluster Query port |  Default: 9030                            |  Optional |"
+    echo "|   -u SR cluster username           |  Default: root                            |  Optional |"
+    echo "|   -p Specify SR cluster password   |  Default empty, omit if empty             |  Optional |"
     echo "----------------------------------------------------------------------------------------------"
-    echo "|   -o 修改集群节点系统配置  |  默认为空,为空时仅查看参数，                       |  非必输  |"
-    echo "|                            |  指定 update 更新系统指标                          |          |"
+    echo "|   -o Modify cluster node config    |  Default empty (view only),               |  Optional |"
+    echo "|                                    |  Specify 'update' to update system params |           |"
     echo "----------------------------------------------------------------------------------------------"
-    echo "|   -l 指定操作的节点        |  默认为空,为空时连接 SR 获取集群                   |  非必输  |"
-    echo "|                            |  节点信息,节点间用空格或逗号分隔,                  |          |"
-    echo "|                            |  修改指定节点配置示例，去掉-o参数可以查看节点配置：|          |"
-    echo "|                            |  ./env_check.sh -l '10.0.0.1 10.0.0.2' -oupdate    |          |"
+    echo "|   -l Specify nodes to operate      |  Default empty (connect SR to get cluster |  Optional |"
+    echo "|                                    |  nodes), separate nodes with space/comma  |           |"
+    echo "|                                    |  Example to modify nodes (omit -o to view)|           |"
+    echo "|                                    |  ./env_check.sh -l '10.0.0.1 10.0.0.2' -oupdate      |"
     echo "----------------------------------------------------------------------------------------------"
-    echo "| 输出信息:                                                                                  |"
+    echo "| Output Information:                                                                        |"
     echo "----------------------------------------------------------------------------------------------"
-    echo "|   绿色:通过  红色:未通过  蓝色:需修改配置文件,否则重启失效  黄色：标题                     |"
+    echo "|   Green:Passed  Red:Failed  Blue:Requires config file change  Yellow:Title                |"
     echo "----------------------------------------------------------------------------------------------"
     exit 0
 fi
@@ -43,37 +43,37 @@ fi
 while getopts ":h:P:u:p:o:l:" opt; do
     case "$opt" in
     h)
-        # 赋值ip
+        # Assign IP
         host="$OPTARG"
         ;;
     P)
-        # 赋值sr集群query端口
+        # Assign SR cluster query port
         port="${OPTARG}"
         ;;
     u)
-        # 赋值用户
+        # Assign user
         sr_user="${OPTARG}"
         ;;
     p)
-        # 赋值密码
+        # Assign password
         sr_password="${OPTARG}"
         ;;
     o)
-        # 进行的操作，update执行更新操作
+        # Operation to perform, update executes update operation
         opt_flag="${OPTARG}"
         ;;
     l)
-        # 节点列表
+        # Node list
         node_list="${OPTARG}"
         ;;
     ?)
-        echo "未知参数"
+        echo "Unknown parameter"
         exit 1
         ;;
     esac
 done
 
-# green:通过 red:未通过 blue:需修改配置 yellow: 标题
+# green:passed red:failed blue:requires config change yellow:title
 function echo_color() {
     if [ $1 == "green" ]; then
         echo -e "\033[32;40m$2\033[0m"
@@ -86,87 +86,87 @@ function echo_color() {
     fi
 }
 
-# 从字符串中提取IP地址，支持格式如192.168.100.111或192.168.100.111_9010_12331212979421794
+# Extract IP address from string, supports formats like 192.168.100.111 or 192.168.100.111_9010_12331212979421794
 function extract_ip() {
-    # 使用正则表达式匹配IP地址部分
+    # Use regex to match IP address part
     echo "$1" | sed -E 's/^([0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}).*/\1/'
 }
 
-# 输出表格
+# Output table
 function echo_table() {
-    # 设置列分隔符和表格边界符
+    # Set column delimiter and table border
     delimiter=","
     border=""
     line="-"
-    # 将文本转换为整齐的表格
+    # Convert text to formatted table
     table=$(echo -e "$*" | column -s "$delimiter" -t -o " | ")
 
-    # 添加列分割线
+    # Add column separators
     separator=$(echo "$table" | head -n 1 | sed 's/[^|]/-/g')
     output=$(echo "$table" | sed "1s/^/$border/; 2s/|$/$border/; s/|$/$border/")
 
-    # 添加行分割线
+    # Add row separators
     # lines=$(echo "$output" | wc -l)
     # line_separator=$(printf "%-${#separator}s" "$line" | tr " " "$line")
     # final_output=$(echo "$output" | awk -v l="$lines" -v s="$line_separator" 'NR == 2 {print s} {print}')
 
-    # 输出表格
+    # Output table
     echo "$output"
 }
 
-# 如果使用逗号分隔符，则进行处理
+# Process if using comma delimiter
 if [[ -n $(echo $node_list | grep ',') ]]; then
     node_list=${node_list//,/ }
 fi
 
 if [[ ! -n $node_list ]]; then
-    # 增加逻辑判断
+    # Add logic check
     if [[ -n $sr_password ]]; then
         checkBeIpCol=$(mysql -h ${host} -u ${sr_user} -P ${port} -p${sr_password} -e "show backends;" 2>/dev/null | awk 'NR==2{print $2}' 2>/dev/null)
     else
         checkBeIpCol=$(mysql -h ${host} -u ${sr_user} -P ${port} -e "show backends;" | awk 'NR==2{print $2}')
     fi
 
-    # be 所在列,默认取第二列
+    # BE column location, default to second column
     if [[ $checkBeIpCol == "default_cluster" ]]; then
         if [[ -n $sr_password ]]; then
-            # 提取IP地址部分
+            # Extract IP address part
             feIps=$(mysql -h ${host} -u ${sr_user} -P ${port} -p${sr_password} -e "show frontends;" 2>/dev/null | awk 'NR!=1{print $2}' | while read ip_str; do extract_ip "$ip_str"; done)
             beIps=$(mysql -h ${host} -u ${sr_user} -P ${port} -p${sr_password} -e "show backends;" 2>/dev/null | awk 'NR!=1{print $3}' | while read ip_str; do extract_ip "$ip_str"; done)
         else
-            # 提取IP地址部分
+            # Extract IP address part
             feIps=$(mysql -h ${host} -u ${sr_user} -P ${port} -e "show frontends;" | awk 'NR!=1{print $2}' | while read ip_str; do extract_ip "$ip_str"; done)
             beIps=$(mysql -h ${host} -u ${sr_user} -P ${port} -e "show backends;" | awk 'NR!=1{print $3}' | while read ip_str; do extract_ip "$ip_str"; done)
         fi
     else
         if [[ -n $sr_password ]]; then
-            # 提取IP地址部分
+            # Extract IP address part
             feIps=$(mysql -h ${host} -u ${sr_user} -P ${port} -p${sr_password} -e "show frontends;" 2>/dev/null | awk 'NR!=1{print $2}' | while read ip_str; do extract_ip "$ip_str"; done)
             beIps=$(mysql -h ${host} -u ${sr_user} -P ${port} -p${sr_password} -e "show backends;" 2>/dev/null | awk 'NR!=1{print $2}' | while read ip_str; do extract_ip "$ip_str"; done)
-        else 
-            # 提取IP地址部分
+        else
+            # Extract IP address part
             feIps=$(mysql -h ${host} -u ${sr_user} -P ${port} -e "show frontends;" | awk 'NR!=1{print $2}' | while read ip_str; do extract_ip "$ip_str"; done)
             beIps=$(mysql -h ${host} -u ${sr_user} -P ${port} -e "show backends;" | awk 'NR!=1{print $2}' | while read ip_str; do extract_ip "$ip_str"; done)
         fi
     fi
-    # 如果根据输入的集群信息没有查询到结果，提示用户检查
+    # If no results found based on input cluster information, prompt user to check
     if [[ -z $feIps && -z $beIps ]]; then
-        echo_color yellow "未查询到节点信息,请检查输入的参数 IP,用户,端口,密码信息是否正确!"
+        echo_color yellow "No node information found, please check if the input parameters (IP, user, port, password) are correct!"
         exit 1
     fi
 fi
 
-# 到其他节点执行命令
+# Execute command on other nodes
 function sshcheck() {
     echo -e $(ssh ${exe_user}@${1} ${2})
 }
 
-# 到其他节点执行更新
+# Execute update on other nodes
 function sshUpdate() {
     ssh ${exe_user}@${1} ${2}
 }
 
-## 检查各个节点的 SWAPPINESS 是否关闭
+## Check if SWAPPINESS is disabled on each node
 function check_swap() {
     if [[ "0" = $(sshcheck $1 "cat /proc/sys/vm/swappiness | grep ^0$") && (-n $(sshcheck $1 'cat /etc/sysctl.conf | grep "^vm.swappiness=0$"') || -n $(sshcheck $1 'cat /etc/sysctl.conf | grep "^vm.swappiness = 0$"')) ]]; then
         echo_color green "swp check pass"
@@ -177,7 +177,7 @@ function check_swap() {
     fi
 }
 
-# 检查文件打开数
+# Check file descriptor limit
 function check_ulimitn() {
     ulimitnNum=$(sshcheck $1 "ulimit -n")
     if [[ "655350" -le $ulimitnNum ]]; then
@@ -188,7 +188,7 @@ function check_ulimitn() {
     fi
 }
 
-# 检查 JAVA_HOME 以及 JDK 版本
+# Check JAVA_HOME and JDK version
 function jdk_check() {
     if [ -z $(sshcheck $1 'source /etc/profile && echo $JAVA_HOME') ]; then
         echo_color red "JAVA_HOME not set"
@@ -199,7 +199,7 @@ function jdk_check() {
 
 }
 
-# 检查 overcommit
+# Check overcommit
 function check_overcommit() {
     if [[ "1" = $(sshcheck $1 "cat /proc/sys/vm/overcommit_memory" | grep "^1$") && (-n $(sshcheck $1 'cat /etc/sysctl.conf | grep "^vm.overcommit_memory=1$"') || -n $(sshcheck $1 'cat /etc/sysctl.conf | grep "^vm.overcommit_memory = 1$"')) ]]; then
         echo_color green "ome check pass"
@@ -210,7 +210,7 @@ function check_overcommit() {
     fi
 }
 
-## 检查 cpu
+# Check cpu
 function cpu_check() {
     if [[ -n $(sshcheck $1 "cat /proc/cpuinfo" | grep "avx2") ]]; then
         echo_color green "$(sshcheck $1 "cat /proc/cpuinfo | grep -c processor") vcpu"
@@ -219,7 +219,7 @@ function cpu_check() {
     fi
 }
 
-# 检查最大进程数
+# Check max process number
 function check_ulimitu() {
     ulimituNum=$(sshcheck $1 "ulimit -u")
     if [[ "65535" -le $ulimituNum ]]; then
@@ -241,7 +241,7 @@ function check_ulimitu() {
     # fi
 }
 
-## 检查 Huge Pages 这个会干扰内存分配器，导致性能下降。
+# Check Huge Pages. This interferes with the memory allocator and causes performance degradation.
 function hugepage_check() {
     if [[ -n $(sshcheck $1 "cat /sys/kernel/mm/transparent_hugepage/enabled | grep '\[madvise\]'") ]]; then
         echo_color green "$(sshcheck $1 "cat /sys/kernel/mm/transparent_hugepage/enabled")"
@@ -250,7 +250,7 @@ function hugepage_check() {
     fi
 }
 
-## 检查 somaxconn socket监听(listen)的backlog上限
+# Check somaxconn socket listen backlog limit
 function check_somaxconn() {
     if [[ 1024 -le $(sshcheck $1 "cat /proc/sys/net/core/somaxconn") && (-n $(sshcheck $1 'cat /etc/sysctl.conf | grep -E "^net.core.somaxconn=[0-9]{4,}$"')) ]]; then
         echo_color green "som check pass"
@@ -261,9 +261,9 @@ function check_somaxconn() {
     fi
 }
 
-# 检查 tcp_abort_on_overflow 期望值为1
-# 0 ：如果 accept 队列满了，那么 server 扔掉 client 发过来的 ack ；
-# 1 ：如果 accept 队列满了，server 发送一个 RST 包给 client，表示废掉这个握手过程和这个连接；
+# Check tcp_abort_on_overflow, expected value is 1
+# 0: If accept queue is full, the server drops the ack from the client;
+# 1: If accept queue is full, server sends a RST packet to client, indicating to discard this handshake process and this connection;
 function check_tcp_overflow() {
     if [[ "1" = $(sshcheck $1 "cat /proc/sys/net/ipv4/tcp_abort_on_overflow") ]]; then
         echo_color green "tcp check pass"
@@ -272,7 +272,7 @@ function check_tcp_overflow() {
     fi
 }
 
-# 检查时钟同步
+# Check clock synchronization
 function check_clock() {
     echo " $(sshcheck $1 "date +'%Y-%m-%d %H:%M:%S'") "
 }
@@ -288,7 +288,7 @@ check_selinux() {
     fi
 }
 
-# check FE 进程连接最大进程数
+# check FE process max processes
 check_FE_pid_ulimitu() {
     pid=$(sshcheck $1 "ps -ef | grep com.starrocks.StarRocksFE |grep -v grep| awk -F\" \" '{print \$2}'  |head -n 1")
     result=$(sshcheck $1 "cat /proc/$pid/limits | grep \"Max processes\" |grep -v grep| awk '{print \"Soft Limit:\"\$3,\"Hard Limit:\"\$4}'")
@@ -297,7 +297,7 @@ check_FE_pid_ulimitu() {
         return
     fi
     
-    # 提取soft limit值
+    # Extract soft limit value
     soft_limit=$(echo $result | awk '{print $2}' | sed 's/Limit://')
     if [ "$soft_limit" = "unlimited" ]; then
         echo_color green "$result"
@@ -308,7 +308,7 @@ check_FE_pid_ulimitu() {
     fi
 }
 
-# check FE 进程文件打开数
+# check FE process max open files
 check_FE_pid_ulimitn() {
     pid=$(sshcheck $1 "ps -ef | grep com.starrocks.StarRocksFE |grep -v grep| awk -F\" \" '{print \$2}'  |head -n 1")
     result=$(sshcheck $1 "cat /proc/$pid/limits | grep \"Max open files\" |grep -v grep| awk '{print \"Soft Limit:\"\$4,\"Hard Limit:\"\$5}'")
@@ -317,7 +317,7 @@ check_FE_pid_ulimitn() {
         return
     fi
     
-    # 提取soft limit值
+    # Extract soft limit value
     soft_limit=$(echo $result | awk '{print $2}' | sed 's/Limit://')
     if [ "$soft_limit" = "unlimited" ]; then
         echo_color green "$result"
@@ -328,7 +328,7 @@ check_FE_pid_ulimitn() {
     fi
 }
 
-# check BE 进程连接最大进程数
+# check BE process max processes
 check_BE_pid_ulimitu() {
     pid=$(sshcheck $1 "ps -ef  | grep /lib/starrocks_be |grep -v grep| awk -F\" \" '{print \$2}'  |head -n 1")
     if [ -z "$pid" ]; then
@@ -351,7 +351,7 @@ check_BE_pid_ulimitu() {
         return
     fi
     
-    # 提取soft limit值
+    # Extract soft limit value
     soft_limit=$(echo $result | awk '{print $2}' | sed 's/Limit://')
     if [ "$soft_limit" = "unlimited" ]; then
         echo_color green "$result"
@@ -362,7 +362,7 @@ check_BE_pid_ulimitu() {
     fi
 }
 
-# check BE 进程文件打开数
+# check BE process max open files
 check_BE_pid_ulimitn() {
     pid=$(sshcheck $1 "ps -ef  | grep /lib/starrocks_be |grep -v grep| awk -F\" \" '{print \$2}'  |head -n 1")
     if [ -z "$pid" ]; then
@@ -385,7 +385,7 @@ check_BE_pid_ulimitn() {
         return
     fi
     
-    # 提取soft limit值
+    # Extract soft limit value
     soft_limit=$(echo $result | awk '{print $2}' | sed 's/Limit://')
     if [ "$soft_limit" = "unlimited" ]; then
         echo_color green "$result"
@@ -396,19 +396,19 @@ check_BE_pid_ulimitn() {
     fi
 }
 
-# FE节点检查 JVM 配置的大小 ps -ef |grep "com.starrocks.StarRocksFE" |grep -v grep| awk '{for(i=1;i<=NF;i++) if ($i ~ /-Xmx[0-9]*m/) print $i}'
+# FE node check JVM configuration size ps -ef |grep "com.starrocks.StarRocksFE" |grep -v grep| awk '{for(i=1;i<=NF;i++) if ($i ~ /-Xmx[0-9]*m/) print $i}'
 check_Xmx() {
     xmx=$(sshcheck $1 "ps -ef | grep "com.starrocks.StarRocksFE"|grep -v grep| awk '{for(i=1;i<=NF;i++) if (\$i ~ /-Xmx[0-9]*m/) print \$i}'|head -n 1 ")
     echo_color green "$xmx"
 }
 
-# 检查节点的内存
+# Check node memory
 check_sys_mem() {
     sys_mem=$(sshcheck $1 "free -h | awk 'NR==2{print \"total:\"\$2,\"used:\"\$3}' ")
     echo_color green "$sys_mem"
 }
 
-# 检查OOM
+# Check OOM
 check_oom_error() {
     if [[ -z $(sshcheck $1 'dmesg -T|grep "Out of memory: Kill process" | grep "starrocks"') ]]; then
         echo_color green "No OOM"
@@ -417,7 +417,7 @@ check_oom_error() {
     fi
 }
 
-# 检查是否有内存故障
+# Check for memory fault
 check_mem_error() {
     if [[ -z $(sshcheck $1 'dmesg -T|grep -i "DRAM ECC error detected"') ]]; then
         echo_color green "No memory fault"
@@ -426,7 +426,7 @@ check_mem_error() {
     fi
 }
 
-# 检查磁盘属性
+# Check disk properties
 check_disk_prop() {
     hdd_num=$(sshcheck $1 " lsblk -d -o name,rota | grep -c '1$'")
     ssd_num=$(sshcheck $1 " lsblk -d -o name,rota | grep -c '0$'")
@@ -434,7 +434,7 @@ check_disk_prop() {
     echo_color green "sum_disk:$sum_disk hdd_num:$hdd_num ssd_num:$ssd_num"
 }
 
-# 检查进程可以拥有的VMA(虚拟内存区域)的数量
+# Check the number of VMAs (virtual memory areas) that a process can have
 function check_max_map_count() {
     # Get total memory in GB
     total_mem_gb=$(sshcheck $1 "free -g | awk 'NR==2{print \$2}'")
@@ -464,20 +464,20 @@ function check_max_map_count() {
     fi
 }
 
-# 增加系统参数检查
+# Add system parameter check
 function checkVariables() {
     sr_version=$(mysql -h ${host} -u ${sr_user} -P ${port} -p${sr_password} -e "select current_version();" 2>/dev/null | awk 'NR==2{print $1}' 2>/dev/null)
     enable_pipeline=$(mysql -h ${host} -u ${sr_user} -P ${port} -p${sr_password} -e "show variables like 'enable_pipeline_engine';" 2>/dev/null | awk 'NR==2{print $2}' 2>/dev/null)
     dop=$(mysql -h ${host} -u ${sr_user} -P ${port} -p${sr_password} -e "show variables like 'pipeline_dop';" 2>/dev/null | awk 'NR==2{print $2}' 2>/dev/null)
     para=$(mysql -h ${host} -u ${sr_user} -P ${port} -p${sr_password} -e "show variables like 'parallel_fragment_exec_instance_num';" 2>/dev/null | awk 'NR==2{print $2}' 2>/dev/null)
     release_version="2.5.0"
-    # 比较版本号
+    # Compare version numbers
     if [[ $(echo -e "$sr_version\n$release_version" | sort -V | tail -n1) == $sr_version ]]; then
         enable_profile=$(mysql -h ${host} -u ${sr_user} -P ${port} -p${sr_password} -e "show variables like '%enable_profile%';" 2>/dev/null | awk 'NR==2{print $2}' 2>/dev/null)
     else
         enable_profile=$(mysql -h ${host} -u ${sr_user} -P ${port} -p${sr_password} -e "show variables like '%is_report_success%';" 2>/dev/null | awk 'NR==2{print $2}' 2>/dev/null)
     fi
-    echo_color yellow "系统参数检查:"
+    echo_color yellow "System parameter check:"
     echo_color green "starrocks version: $sr_version "
     echo_color green "enable_pipeline_engine: $enable_pipeline "
     echo_color green "pipeline_dop: $dop "
@@ -485,7 +485,7 @@ function checkVariables() {
     echo_color green "enable_profile: $enable_profile "
 }
 
-# 修改参数
+# Modify parameters
 # SELINUX setenforce 0
 change_selinux() {
     sshUpdate $1 'setenforce 0'
@@ -551,7 +551,7 @@ function change_tcp() {
     fi
 }
 
-#设置max_map_count参数 1
+# Set max_map_count parameter 1
 function change_mmc() {
     # Get total memory in GB
     total_mem_gb=$(sshcheck $1 "free -g | awk 'NR==2{print \$2}'")
@@ -571,7 +571,7 @@ function change_mmc() {
     fi
     
     sshUpdate $1 "echo \"$required_max_map_count\" > /proc/sys/vm/max_map_count"
-    # 配置文件/etc/sysctl.conf， 设置max_map_count参数
+    # Config file /etc/sysctl.conf, set max_map_count parameter
     if [[ -z $(sshUpdate $1 'grep "vm.max_map_count" /etc/sysctl.conf') ]]; then
         sshUpdate $1 "echo \"vm.max_map_count=$required_max_map_count\" >> /etc/sysctl.conf"
     else
@@ -579,12 +579,12 @@ function change_mmc() {
     fi
 }
 
-# 资源限制
+# Resource limits
 function change_limit() {
-    # 临时修改该参数
+    # Temporarily modify this parameter
     sshUpdate $1 'ulimit -n 655350'
     sshUpdate $1 'ulimit -u 65535'
-    # 在文件 /etc/security/limits.conf 添加配置
+    # Add configuration in file /etc/security/limits.conf
     if [[ -z $(sshUpdate $1 'grep "^*.*soft.*nproc" /etc/security/limits.conf') ]]; then
         sshUpdate $1 'echo "* soft nproc 65535" >> /etc/security/limits.conf'
     else
@@ -633,14 +633,14 @@ function change_limit() {
         sshUpdate $1 'sed -i "s/^* *hard *memlock.*/* hard memlock unlimited/" /etc/security/limits.conf'
     fi
 
-    # 配置文件/etc/security/limits.d/20-nproc.conf， 设置soft nproc参数
+    # Config file /etc/security/limits.d/20-nproc.conf, set soft nproc parameter
     if [[ -z $(sshUpdate $1 'grep "^*.*soft.*proc" /etc/security/limits.d/20-nproc.conf') ]]; then
         sshUpdate $1 'echo "* soft nproc 65535" >> /etc/security/limits.d/20-nproc.conf'
     else
         sshUpdate $1 'sed -i "s/^* *soft *nproc.*/* soft nproc 65535/" /etc/security/limits.d/20-nproc.conf'
     fi
 
-    # 配置文件/etc/security/limits.d/20-nproc.conf， 设置soft nproc参数
+    # Config file /etc/security/limits.d/20-nproc.conf, set soft nproc parameter
     if [[ -z $(sshUpdate $1 'grep "^root.*soft.*proc" /etc/security/limits.d/20-nproc.conf') ]]; then
         sshUpdate $1 'echo "root soft nproc 65535" >> /etc/security/limits.d/20-nproc.conf'
     else
@@ -651,10 +651,10 @@ function change_limit() {
     echo -e "ulimit -n:"$(sshUpdate $1 'ulimit -n')
 }
 
-# 检查指定节点信息
+# Check specified node information
 function node_check() {
-    # 对节点进行检查
-    node_check_predata="$(echo_color yellow "节点IP"),$(echo_color yellow " 打开文件数"),$(echo_color yellow " SWAPPINESS 开关"),$(echo_color yellow " JDK 检查"),$(echo_color yellow " OVERCOMMIT_MEMORY"),$(echo_color yellow " CPU"),$(echo_color yellow " 最大进程数"),$(echo_color yellow " Huge Pages"),$(echo_color yellow " Somaxconn"),$(echo_color yellow " tcp_abort_on_overflow"),$(echo_color yellow " selinux check"),$(echo_color yellow " 节点内存"),$(echo_color yellow " 是否发生OOM"),$(echo_color yellow " 内存是否故障"),$(echo_color yellow " 磁盘属性"),$(echo_color yellow " VMA 数量"),$(echo_color yellow " 最大线程数"),$(echo_color yellow " 最大PID数"),$(echo_color yellow " clock check"),$(echo_color yellow " 磁盘空间")\n"
+    # Check nodes
+    node_check_predata="$(echo_color yellow "Node IP"),$(echo_color yellow " Max Open Files"),$(echo_color yellow " SWAPPINESS Switch"),$(echo_color yellow " JDK Check"),$(echo_color yellow " OVERCOMMIT_MEMORY"),$(echo_color yellow " CPU"),$(echo_color yellow " Max Processes"),$(echo_color yellow " Huge Pages"),$(echo_color yellow " Somaxconn"),$(echo_color yellow " tcp_abort_on_overflow"),$(echo_color yellow " selinux check"),$(echo_color yellow " Node Memory"),$(echo_color yellow " OOM Occurred"),$(echo_color yellow " Memory Fault"),$(echo_color yellow " Disk Properties"),$(echo_color yellow " VMA Count"),$(echo_color yellow " Max Threads"),$(echo_color yellow " Max PID"),$(echo_color yellow " clock check"),$(echo_color yellow " Disk Space")\n"
 
     for hostname in $*; do
         {
@@ -665,45 +665,45 @@ function node_check() {
             else
                 #echo $hostname
                 nodeConn=$(echo_color green $hostname)
-                # 检查 swappiness
+                # Check swappiness
                 nodeSwap=$(check_swap $hostname)
-                # 检查 文件打开数
+                # Check max open files
                 nodeUlimitn=$(check_ulimitn $hostname)
-                # 检查 jdk
+                # Check jdk
                 nodeJDK=$(jdk_check $hostname)
-                # 检查 overcommit_memory
+                # Check overcommit_memory
                 nodeOvercommit=$(check_overcommit $hostname)
-                # 检查cpu
+                # Check cpu
                 nodeCpu=$(cpu_check $hostname)
-                # 检查单用户最大进程数上限
+                # Check single user max process limit
                 nodeUlimitu=$(check_ulimitu $hostname)
-                # 检查 hugepage,默认关闭
+                # Check hugepage, disabled by default
                 nodeHuge=$(hugepage_check $hostname)
-                # 检查socket监听(listen)的backlog上限
+                # Check socket listen backlog limit
                 nodeSomaxconn=$(check_somaxconn $hostname)
-                # 检查 tcp_abort_on_overflow
+                # Check tcp_abort_on_overflow
                 nodeCheck_tcp_overflow=$(check_tcp_overflow $hostname)
-                # 查看防火墙状态
+                # Check firewall status
                 nodeCheck_selinux=$(check_selinux $hostname)
-                # 查看节点内存
+                # Check node memory
                 nodeCheck_sys_mem=$(check_sys_mem $hostname)
-                # 查看节点是否发生了 OOM
+                # Check if OOM occurred
                 nodeCheck_oom_error=$(check_oom_error $hostname)
-                # 查看节点是否有内存故障
+                # Check if memory fault exists
                 nodeCheck_mem_error=$(check_mem_error $hostname)
-                # 查看节点磁盘属性
+                # Check node disk properties
                 nodeCheck_disk_prop=$(check_disk_prop $hostname)
-                # 时钟检查
+                # Clock check
                 nodeCheck_clock=$(check_clock $hostname)
-                # 检查进程可以拥有的VMA(虚拟内存区域)的数量
+                # Check the number of VMAs (virtual memory areas) that a process can have
                 check_max_map_count=$(check_max_map_count $hostname)
 
-                # 添加磁盘空间检查
+                # Add disk space check
                 disk_space_info=$(check_fe_disk_space $hostname)
-                
-                # 检查最大线程数
+
+                # Check max threads
                 nodeCheck_threads_max=$(check_threads_max $hostname)
-                # 检查最大PID数
+                # Check max PID
                 nodeCheck_pid_max=$(check_pid_max $hostname)
                 
                 detail="$nodeConn,$nodeUlimitn,$nodeSwap,$nodeJDK,$nodeOvercommit,$nodeCpu,$nodeUlimitu,$nodeHuge,$nodeSomaxconn,$nodeCheck_tcp_overflow,$nodeCheck_selinux,$nodeCheck_sys_mem,$nodeCheck_oom_error,$nodeCheck_mem_error,$nodeCheck_disk_prop,$check_max_map_count,$nodeCheck_threads_max,$nodeCheck_pid_max,$nodeCheck_clock,$disk_space_info"
@@ -713,7 +713,7 @@ function node_check() {
     done
 
     for dis_host in "${node_disconnect[@]}"; do
-        detail="$(echo_color red ${dis_host}" 节点免密未打通"),"
+        detail="$(echo_color red ${dis_host}" node passwordless SSH not configured"),"
         node_check_predata="${node_check_predata}${detail}\n"
     done
 
@@ -725,9 +725,9 @@ function node_check() {
 # fe_disconnect=()
 # be_disconnect=()
 # be_checked=()
-# fe节点进行检查
+# FE node check
 function fe_check() {
-    fe_check_predata="$(echo_color yellow "节点IP"),$(echo_color yellow " 打开文件数"),$(echo_color yellow " SWAPPINESS 开关"),$(echo_color yellow " JDK 检查"),$(echo_color yellow " OVERCOMMIT_MEMORY"),$(echo_color yellow " CPU"),$(echo_color yellow " 最大进程数"),$(echo_color yellow " Huge Pages"),$(echo_color yellow " Somaxconn"),$(echo_color yellow " tcp_abort_on_overflow"),$(echo_color yellow " selinux check"),$(echo_color yellow " 节点内存"),$(echo_color yellow " 是否发生OOM"),$(echo_color yellow " 内存是否故障"),$(echo_color yellow " 磁盘属性"),$(echo_color yellow " VMA 数量"),$(echo_color yellow " 最大线程数"),$(echo_color yellow " 最大PID数"),$(echo_color yellow " clock check"),$(echo_color yellow " 磁盘空间")\n"
+    fe_check_predata="$(echo_color yellow "Node IP"),$(echo_color yellow " Max Open Files"),$(echo_color yellow " SWAPPINESS Switch"),$(echo_color yellow " JDK Check"),$(echo_color yellow " OVERCOMMIT_MEMORY"),$(echo_color yellow " CPU"),$(echo_color yellow " Max Processes"),$(echo_color yellow " Huge Pages"),$(echo_color yellow " Somaxconn"),$(echo_color yellow " tcp_abort_on_overflow"),$(echo_color yellow " selinux check"),$(echo_color yellow " Node Memory"),$(echo_color yellow " OOM Occurred"),$(echo_color yellow " Memory Fault"),$(echo_color yellow " Disk Properties"),$(echo_color yellow " VMA Count"),$(echo_color yellow " Max Threads"),$(echo_color yellow " Max PID"),$(echo_color yellow " clock check"),$(echo_color yellow " Disk Space")\n"
     for hostname in ${feIps}; do
         {
             $(ssh -o ConnectTimeout=3 -o PasswordAuthentication=no -o NumberOfPasswordPrompts=0 ${exe_user}@$hostname "pwd" &>/dev/null)
@@ -737,45 +737,45 @@ function fe_check() {
             else
                 # echo $hostname
                 feconn=$(echo_color green $hostname)
-                # 检查 swappiness
+                # Check swappiness
                 feswap=$(check_swap $hostname)
-                # 检查 文件打开数
+                # Check max open files
                 feUlimitn=$(check_ulimitn $hostname)
-                # 检查 jdk
+                # Check jdk
                 feJDK=$(jdk_check $hostname)
-                # 检查 Xmx 大小
+                # Check Xmx size
                 fe_check_Xmx=$(check_Xmx $hostname)
-                # 检查 overcommit_memory
+                # Check overcommit_memory
                 feOvercommit=$(check_overcommit $hostname)
-                # 检查 cpu
+                # Check cpu
                 feCpu=$(cpu_check $hostname)
-                # 检查单用户最大进程数上限
+                # Check single user max process limit
                 feUlimitu=$(check_ulimitu $hostname)
-                # 检查 hugepage,默认关闭
+                # Check hugepage, disabled by default
                 feHuge=$(hugepage_check $hostname)
-                # 检查socket监听(listen)的backlog上限
+                # Check socket listen backlog limit
                 feSomaxconn=$(check_somaxconn $hostname)
-                # 检查 tcp_abort_on_overflow
+                # Check tcp_abort_on_overflow
                 feCheck_tcp_overflow=$(check_tcp_overflow $hostname)
-                # 查看防火墙状态
+                # Check firewall status
                 feCheck_selinux=$(check_selinux $hostname)
-                # 查看节点内存
+                # Check node memory
                 feCheck_sys_mem=$(check_sys_mem $hostname)
-                # 查看节点是否发生了 OOM
+                # Check if OOM occurred
                 feCheck_oom_error=$(check_oom_error $hostname)
-                # 查看节点是否有内存故障
+                # Check if memory fault exists
                 feCheck_mem_error=$(check_mem_error $hostname)
-                # 查看节点磁盘属性
+                # Check node disk properties
                 feCheck_disk_prop=$(check_disk_prop $hostname)
-                # 检查进程可以拥有的VMA(虚拟内存区域)的数量
+                # Check the number of VMAs (virtual memory areas) that a process can have
                 check_max_map_count=$(check_max_map_count $hostname)
 
-                # 添加磁盘空间检查
+                # Add disk space check
                 disk_space_info=$(check_fe_disk_space $hostname)
-                
-                # 检查最大线程数
+
+                # Check max threads
                 feCheck_threads_max=$(check_threads_max $hostname)
-                # 检查最大PID数
+                # Check max PID
                 feCheck_pid_max=$(check_pid_max $hostname)
                 
                 detail="$feconn,$feUlimitn,$feswap,$feJDK,$fe_check_Xmx,$feOvercommit,$feCpu,$feUlimitu,$feHuge,$feSomaxconn,$feCheck_tcp_overflow,$feCheck_selinux,$feCheck_sys_mem,$feCheck_oom_error,$feCheck_mem_error,$feCheck_disk_prop,$check_max_map_count,$feCheck_threads_max,$feCheck_pid_max,$feCheck_clock,$disk_space_info"
@@ -785,15 +785,15 @@ function fe_check() {
     done
 
     for fehost in "${fe_disconnect[@]}"; do
-        detail="$(echo_color red ${fehost}" 节点免密未打通"),"
+        detail="$(echo_color red ${fehost}" node passwordless SSH not configured"),"
         fe_check_predata="${fe_check_predata}${detail}\n"
     done
     echo_table $fe_check_predata
 }
 
 function be_check() {
-    # be节点进行检查
-    be_check_predata="$(echo_color yellow "节点IP"),$(echo_color yellow " 打开文件数"),$(echo_color yellow " SWAPPINESS 开关"),$(echo_color yellow " JDK 检查"),$(echo_color yellow " OVERCOMMIT_MEMORY"),$(echo_color yellow " CPU"),$(echo_color yellow " 最大进程数"),$(echo_color yellow " Huge Pages"),$(echo_color yellow " Somaxconn"),$(echo_color yellow " tcp_abort_on_overflow"),$(echo_color yellow " selinux check"),$(echo_color yellow " 节点内存"),$(echo_color yellow " 是否发生OOM"),$(echo_color yellow " 内存是否故障"),$(echo_color yellow " 磁盘属性"),$(echo_color yellow " VMA 数量"),$(echo_color yellow " 最大线程数"),$(echo_color yellow " 最大PID数"),$(echo_color yellow " clock check"),$(echo_color yellow " 磁盘空间")\n"
+    # BE node check
+    be_check_predata="$(echo_color yellow "Node IP"),$(echo_color yellow " Max Open Files"),$(echo_color yellow " SWAPPINESS Switch"),$(echo_color yellow " JDK Check"),$(echo_color yellow " OVERCOMMIT_MEMORY"),$(echo_color yellow " CPU"),$(echo_color yellow " Max Processes"),$(echo_color yellow " Huge Pages"),$(echo_color yellow " Somaxconn"),$(echo_color yellow " tcp_abort_on_overflow"),$(echo_color yellow " selinux check"),$(echo_color yellow " Node Memory"),$(echo_color yellow " OOM Occurred"),$(echo_color yellow " Memory Fault"),$(echo_color yellow " Disk Properties"),$(echo_color yellow " VMA Count"),$(echo_color yellow " Max Threads"),$(echo_color yellow " Max PID"),$(echo_color yellow " clock check"),$(echo_color yellow " Disk Space")\n"
 
     for hostname in ${beIps}; do
         {
@@ -812,43 +812,43 @@ function be_check() {
                 done
                 #echo $hostname
                 beconn=$(echo_color green $hostname)
-                # 检查 swappiness
+                # Check swappiness
                 beswap=$(check_swap $hostname)
-                # 检查 文件打开数
+                # Check max open files
                 beUlimitn=$(check_ulimitn $hostname)
-                # 检查 jdk
+                # Check jdk
                 beJDK=$(jdk_check $hostname)
-                # 检查 overcommit_memory
+                # Check overcommit_memory
                 beOvercommit=$(check_overcommit $hostname)
-                # 检查cpu
+                # Check cpu
                 beCpu=$(cpu_check $hostname)
-                # 检查单用户最大进程数上限
+                # Check single user max process limit
                 beUlimitu=$(check_ulimitu $hostname)
-                # 检查 hugepage,默认关闭
+                # Check hugepage, disabled by default
                 beHuge=$(hugepage_check $hostname)
-                # 检查socket监听(listen)的backlog上限
+                # Check socket listen backlog limit
                 beSomaxconn=$(check_somaxconn $hostname)
-                # 检查 tcp_abort_on_overflow
+                # Check tcp_abort_on_overflow
                 beCheck_tcp_overflow=$(check_tcp_overflow $hostname)
-                # 查看防火墙状态
+                # Check firewall status
                 beCheck_selinux=$(check_selinux $hostname)
-                # 查看节点内存
+                # Check node memory
                 beCheck_sys_mem=$(check_sys_mem $hostname)
-                # 查看节点是否发生了 OOM
+                # Check if OOM occurred
                 beCheck_oom_error=$(check_oom_error $hostname)
-                # 查看节点是否有内存故障
+                # Check if memory fault exists
                 beCheck_mem_error=$(check_mem_error $hostname)
-                # 查看节点磁盘属性
+                # Check node disk properties
                 beCheck_disk_prop=$(check_disk_prop $hostname)
-                # 检查进程可以拥有的VMA(虚拟内存区域)的数量
+                # Check the number of VMAs (virtual memory areas) that a process can have
                 check_max_map_count=$(check_max_map_count $hostname)
 
-                # 添加磁盘空间检查
+                # Add disk space check
                 disk_space_info=$(check_be_disk_space $hostname)
-                
-                # 检查最大线程数
+
+                # Check max threads
                 beCheck_threads_max=$(check_threads_max $hostname)
-                # 检查最大PID数
+                # Check max PID
                 beCheck_pid_max=$(check_pid_max $hostname)
                 
                 detail="$beconn,$beUlimitn,$beswap,$beJDK,$beOvercommit,$beCpu,$beUlimitu,$beHuge,$beSomaxconn,$beCheck_tcp_overflow,$beCheck_selinux,$beCheck_sys_mem,$beCheck_oom_error,$beCheck_mem_error,$beCheck_disk_prop,$check_max_map_count,$beCheck_threads_max,$beCheck_pid_max,$beCheck_clock,$disk_space_info"
@@ -858,21 +858,21 @@ function be_check() {
     done
 
     for be_checked_host in "${be_checked[@]}"; do
-        detail="$(echo_color green $be_checked_host" 节点已经检查过"),"
+        detail="$(echo_color green $be_checked_host" node already checked"),"
         be_check_predata="${be_check_predata}${detail}\n"
     done
 
     for be_dis_host in "${be_disconnect[@]}"; do
-        detail="$(echo_color red ${be_dis_host}" 节点免密未打通"),"
+        detail="$(echo_color red ${be_dis_host}" node passwordless SSH not configured"),"
         be_check_predata="${be_check_predata}${detail}\n"
     done
 
     echo_table $be_check_predata
 }
 
-# fe 进程参数进行检查
+# FE process parameter check
 function fe_pid_check() {
-    fe_check_predata="$(echo_color yellow "FE节点IP"),$(echo_color yellow " FE_PID ulimit -u"),$(echo_color yellow " FE_PID ulimit -n"),$(echo_color yellow " clock check")\n"
+    fe_check_predata="$(echo_color yellow "FE Node IP"),$(echo_color yellow " FE_PID ulimit -u"),$(echo_color yellow " FE_PID ulimit -n"),$(echo_color yellow " clock check")\n"
     for hostname in ${feIps}; do
         {
             $(ssh -o ConnectTimeout=3 -o PasswordAuthentication=no -o NumberOfPasswordPrompts=0 ${exe_user}@$hostname "pwd" &>/dev/null)
@@ -882,11 +882,11 @@ function fe_pid_check() {
             else
                 # echo $hostname
                 feconn=$(echo_color green $hostname)
-                # check FE 进程连接最大进程数
+                # check FE process max processes
                 check_FE_pid_ulimitu=$(check_FE_pid_ulimitu $hostname)
-                # check FE 进程文件打开数
+                # check FE process max open files
                 check_FE_pid_ulimitn=$(check_FE_pid_ulimitn $hostname)
-                # 时钟检查
+                # Clock check
                 feCheck_clock=$(check_clock $hostname)
 
                 detail="$feconn,$check_FE_pid_ulimitu,$check_FE_pid_ulimitn,$feCheck_clock"
@@ -896,15 +896,15 @@ function fe_pid_check() {
     done
 
     for fehost in "${fe_disconnect[@]}"; do
-        detail="$(echo_color red ${fehost}" 节点免密未打通"),"
+        detail="$(echo_color red ${fehost}" node passwordless SSH not configured"),"
         fe_check_predata="${fe_check_predata}${detail}\n"
     done
     echo_table $fe_check_predata
 }
 
-# be节点进程属性进行检查
+# BE node process property check
 function be_pid_check() {
-    be_check_predata="$(echo_color yellow "BE节点IP"),$(echo_color yellow " BE_PID ulimit -u"),$(echo_color yellow " BE_PID ulimit -n"),$(echo_color yellow " clock check")\n"
+    be_check_predata="$(echo_color yellow "BE Node IP"),$(echo_color yellow " BE_PID ulimit -u"),$(echo_color yellow " BE_PID ulimit -n"),$(echo_color yellow " clock check")\n"
 
     for hostname in ${beIps}; do
         {
@@ -915,11 +915,11 @@ function be_pid_check() {
             else
                 #echo $hostname
                 beconn=$(echo_color green $hostname)
-                # check BE 进程连接最大进程数
+                # check BE process max processes
                 check_BE_pid_ulimitu=$(check_BE_pid_ulimitu $hostname)
-                # check BE 进程文件打开数
+                # check BE process max open files
                 check_BE_pid_ulimitn=$(check_BE_pid_ulimitn $hostname)
-                # 时钟检查
+                # Clock check
                 beCheck_clock=$(check_clock $hostname)
 
                 detail="$beconn,$check_BE_pid_ulimitu,$check_BE_pid_ulimitn,$beCheck_clock"
@@ -929,14 +929,14 @@ function be_pid_check() {
     done
 
     for be_dis_host in "${be_disconnect[@]}"; do
-        detail="$(echo_color red ${be_dis_host}" 节点免密未打通"),"
+        detail="$(echo_color red ${be_dis_host}" node passwordless SSH not configured"),"
         be_check_predata="${be_check_predata}${detail}\n"
     done
 
     echo_table $be_check_predata
 }
 
-# 批量修改配置
+# Batch modify configuration
 function change_opt() {
     change_selinux $1
     change_huge $1
@@ -948,77 +948,77 @@ function change_opt() {
     change_mmc $1
     change_threads_max $1
     change_pid_max $1
-    # 刷新配置
+    # Refresh configuration
     sshUpdate $1 'sysctl -p'
 }
 
-# 修改节点配置信息
+# Modify node configuration
 function node_change() {
-    echo "********************************************************************************************$(echo_color green "开始修改节点系统配置")***************************************************************************************************"
+    echo "********************************************************************************************$(echo_color green "Start modifying node system configuration")***************************************************************************************************"
     for hostname in $*; do
         {
-            echo "******************************************************************************************$(echo_color green "开始修改 $hostname 节点属性")***********************************************************************************************"
+            echo "******************************************************************************************$(echo_color green "Start modifying $hostname node properties")***********************************************************************************************"
             change_opt $hostname
-            echo "******************************************************************************************$(echo_color green "修改 $hostname 节点属性完成")***********************************************************************************************"
+            echo "******************************************************************************************$(echo_color green "Completed modifying $hostname node properties")***********************************************************************************************"
         }
     done
-    echo "********************************************************************************************$(echo_color green "节点系统参数修改完成")***************************************************************************************************"
+    echo "********************************************************************************************$(echo_color green "Node system parameter modification completed")***************************************************************************************************"
 }
 
-# fe节点配置修改
+# FE node configuration modification
 function fe_change() {
-    echo "********************************************************************************************$(echo_color green "开始修改 FE 节点属性")***************************************************************************************************"
+    echo "********************************************************************************************$(echo_color green "Start modifying FE node properties")***************************************************************************************************"
     for hostname in ${feIps}; do
         {
-            echo "******************************************************************************************$(echo_color green "开始修改 $hostname 节点属性")***********************************************************************************************"
+            echo "******************************************************************************************$(echo_color green "Start modifying $hostname node properties")***********************************************************************************************"
             change_opt $hostname
-            echo "******************************************************************************************$(echo_color green "修改 $hostname 节点属性完成")***********************************************************************************************"
+            echo "******************************************************************************************$(echo_color green "Completed modifying $hostname node properties")***********************************************************************************************"
         }
     done
-    echo "********************************************************************************************$(echo_color green "FE 节点参数修改完成")****************************************************************************************************"
+    echo "********************************************************************************************$(echo_color green "FE node parameter modification completed")****************************************************************************************************"
     echo -e "\n"
 }
 
-# be 节点修改，节点如果已经修改完成，则进行跳过
+# BE node modification, skip if node has already been modified
 
 function be_change() {
-    echo "********************************************************************************************$(echo_color yellow "开始修改 BE 节点属性")***************************************************************************************************"
+    echo "********************************************************************************************$(echo_color yellow "Start modifying BE node properties")***************************************************************************************************"
     for be_hostname in ${beIps}; do
         {
             for checked_ip in ${feIps}; do
                 {
                     if [[ $checked_ip == $be_hostname ]]; then
-                        echo "******************************************************************************************$(echo_color green "开始修改 $be_hostname 节点属性")***********************************************************************************************"
+                        echo "******************************************************************************************$(echo_color green "Start modifying $be_hostname node properties")***********************************************************************************************"
                         echo_color green "$be_hostname  has been checked"
-                        echo "******************************************************************************************$(echo_color green "修改 $be_hostname 节点属性完成")***********************************************************************************************"
+                        echo "******************************************************************************************$(echo_color green "Completed modifying $be_hostname node properties")***********************************************************************************************"
                         continue 2
                     fi
                 }
             done
-            echo "******************************************************************************************$(echo_color yellow "开始修改 $be_hostname 节点属性")***********************************************************************************************"
+            echo "******************************************************************************************$(echo_color yellow "Start modifying $be_hostname node properties")***********************************************************************************************"
             change_opt $be_hostname
-            echo "******************************************************************************************$(echo_color yellow "修改 $be_hostname 节点属性完成")***********************************************************************************************"
+            echo "******************************************************************************************$(echo_color yellow "Completed modifying $be_hostname node properties")***********************************************************************************************"
         }
     done
-    echo "********************************************************************************************$(echo_color yellow "BE 节点参数修改完成")****************************************************************************************************"
+    echo "********************************************************************************************$(echo_color yellow "BE node parameter modification completed")****************************************************************************************************"
 }
 
-# 检查磁盘空间
+# Check disk space
 function check_disk_space() {
     local hostname=$1
     local mount_point=$2
-    # 排除tmpfs和devtmpfs，只显示实际磁盘空间
+    # Exclude tmpfs and devtmpfs, only show physical disk space
     local space_info=$(sshcheck $hostname "df -h $mount_point | grep -v 'tmpfs\|devtmpfs' | awk 'NR==2{print \$4}'")
     if [ -z "$space_info" ]; then
         echo "No physical disk found"
         return
     fi
-    
-    # 提取数字部分并转换为GB
+
+    # Extract numeric part and convert to GB
     local space_num=$(echo $space_info | sed 's/[^0-9.]//g')
     local space_unit=$(echo $space_info | sed 's/[0-9.]//g')
-    
-    # 转换为GB进行比较
+
+    # Convert to GB for comparison
     if [ "$space_unit" = "T" ]; then
         space_num=$(echo "$space_num * 1024" | bc)
     elif [ "$space_unit" = "M" ]; then
@@ -1034,31 +1034,31 @@ function check_disk_space() {
     fi
 }
 
-# 检查FE节点磁盘空间
+# Check FE node disk space
 function check_fe_disk_space() {
     local hostname=$1
     local explicit_http_port=$2 # New optional argument
     local disk_info=""
-    
-    # 检查根目录
+
+    # Check root directory
     root_space=$(check_disk_space $hostname "/")
     if [ "$root_space" != "No physical disk found" ]; then
         disk_info="${disk_info}${root_space};"
     fi
-    
+
     local fe_ip=$hostname
     local fe_http_port="$explicit_http_port" # Use explicit port if provided
 
     # If no explicit port was provided, and we are NOT in manual node list mode, then try to get from cluster
     if [ -z "$fe_http_port" ] && [[ -z "$node_list" ]]; then
-        # 从show frontends获取FE的IP和HTTP端口
+        # Get FE's IP and HTTP port from show frontends
         if [[ -n $sr_password ]]; then
             fe_info=$(mysql -h ${host} -u ${sr_user} -P ${port} -p${sr_password} -e "show frontends\G" 2>/dev/null | grep -E "IP|HttpPort" | awk '{print $2}')
         else
             fe_info=$(mysql -h ${host} -u ${sr_user} -P ${port} -e "show frontends\G" 2>/dev/null | grep -E "IP|HttpPort" | awk '{print $2}')
         fi
 
-        # 获取当前FE的IP和端口
+        # Get current FE's IP and port
         local found_fe_ip=""
         local found_fe_http_port_from_db=""
         while read -r line; do
@@ -1071,8 +1071,8 @@ function check_fe_disk_space() {
         done <<< "$fe_info"
         fe_http_port="$found_fe_http_port_from_db" # Set the port from DB if found
     fi
-    
-    # 从FE的varz获取meta_dir
+
+    # Get meta_dir from FE's varz
     if [ ! -z "$fe_ip" ] && [ ! -z "$fe_http_port" ]; then
         if [[ -n $sr_password ]]; then
             meta_dir=$(curl -s -u "${sr_user}:${sr_password}" "http://${fe_ip}:${fe_http_port}/variable" | grep "meta_dir" | awk -F'=' '{print $2}' | tr -d ' ')
@@ -1091,31 +1091,32 @@ function check_fe_disk_space() {
     echo "$disk_info"
 }
 
-# 检查BE节点磁盘空间
+# Check BE node disk space
 function check_be_disk_space() {
     local hostname=$1
     local explicit_http_port=$2 # New optional argument
     local disk_info=""
-    
-    # 检查根目录
+
+    # Check root directory
     root_space=$(check_disk_space $hostname "/")
     if [ "$root_space" != "No physical disk found" ]; then
         disk_info="${disk_info}${root_space};"
     fi
-    
+
     local be_ip=$hostname
     local be_http_port="$explicit_http_port" # Use explicit port if provided
 
     # If no explicit port was provided, and we are NOT in manual node list mode, then try to get from cluster
     if [ -z "$be_http_port" ] && [[ -z "$node_list" ]]; then
-        # 从show backends获取BE的IP和HTTP端口
+        # Get BE's IP and HTTP port from show backends
         if [[ -n $sr_password ]]; then
             be_info=$(mysql -h ${host} -u ${sr_user} -P ${port} -p${sr_password} -e "show backends\G" 2>/dev/null | grep -E "IP|HttpPort" | awk '{print $2}')
         else
             be_info=$(mysql -h ${host} -u ${sr_user} -P ${port} -e "show backends\G" 2>/dev/null | grep -E "IP|HttpPort" | awk '{print $2}')
         fi
-        
-        # 获取当前BE的IP和端口
+
+
+        # Get current BE's IP and port
         local found_be_ip=""
         local found_be_http_port_from_db=""
         while read -r line; do
@@ -1128,13 +1129,13 @@ function check_be_disk_space() {
         done <<< "$be_info"
         be_http_port="$found_be_http_port_from_db" # Set the port from DB if found
     fi
-    
-    # 从BE的varz获取storage_root_path
+
+    # Get storage_root_path from BE's varz
     if [ ! -z "$be_ip" ] && [ ! -z "$be_http_port" ]; then
         storage_paths=$(curl -s "http://${be_ip}:${be_http_port}/varz" | grep "storage_root_path" | awk -F'=' '{print $2}' | tr -d ' ')
-        
+
         if [ ! -z "$storage_paths" ]; then
-            # 处理多个存储路径（用分号分隔）
+            # Handle multiple storage paths (separated by semicolons)
             IFS=';' read -ra paths <<< "$storage_paths"
             for path in "${paths[@]}"; do
                 if [ ! -z "$path" ]; then
@@ -1150,7 +1151,7 @@ function check_be_disk_space() {
     echo "$disk_info"
 }
 
-## 检查最大线程数
+# Check max threads
 function check_threads_max() {
     threads_max=$(sshcheck $1 "cat /proc/sys/kernel/threads-max")
     if [[ $threads_max -ge 120000 && (-n $(sshcheck $1 'cat /etc/sysctl.conf | grep -E "^kernel.threads-max=[0-9]+$"')) ]]; then
@@ -1162,7 +1163,7 @@ function check_threads_max() {
     fi
 }
 
-## 检查最大PID数
+# Check max PID
 function check_pid_max() {
     pid_max=$(sshcheck $1 "cat /proc/sys/kernel/pid_max")
     if [[ $pid_max -ge 200000 && (-n $(sshcheck $1 'cat /etc/sysctl.conf | grep -E "^kernel.pid_max=[0-9]+$"')) ]]; then
@@ -1174,7 +1175,7 @@ function check_pid_max() {
     fi
 }
 
-# 新增修改 kernel.threads-max 参数
+# Add modification for kernel.threads-max parameter
 function change_threads_max() {
     sshUpdate $1 'echo "120000" > /proc/sys/kernel/threads-max'
     if [[ -z $(sshUpdate $1 'grep "kernel.threads-max" /etc/sysctl.conf') ]]; then
@@ -1184,7 +1185,7 @@ function change_threads_max() {
     fi
 }
 
-# 新增修改 kernel.pid_max 参数
+# Add modification for kernel.pid_max parameter
 function change_pid_max() {
     sshUpdate $1 'echo "200000" > /proc/sys/kernel/pid_max'
     if [[ -z $(sshUpdate $1 'grep "kernel.pid_max" /etc/sysctl.conf') ]]; then
@@ -1198,47 +1199,49 @@ if [[ -n $node_list ]]; then
     if [[ "update" = $opt_flag ]]; then
         NOW=$(date +"%Y%m%d")
         cp -r /etc/ /etc.bak.${NOW}
-        # 修改节点配置
+        # Modify node configuration
         node_change $node_list
     else
         echo_color red "--------------------------------------------------------------------------------------------------"
-        echo_color red "| 请注意：                                                                                       |"
-        echo_color red "|   磁盘调度算法目前不支持在程序中检测，需要自行检查                                             |"
-        echo_color red "|   时钟同步检查,因不同节点执行时间不同会有差异,相邻两个节点之间时间差值较大可以额外检查时钟同步 |"
+        echo_color red "| Please Note:                                                                                   |"
+        echo_color red "|   Disk scheduling algorithm is currently not supported for detection in the program, need to   |"
+        echo_color red "|   check manually. Clock synchronization check may have differences due to different node       |"
+        echo_color red "|   execution times. If time difference between adjacent nodes is large, check clock sync        |"
         echo_color red "--------------------------------------------------------------------------------------------------"
-        # 查看对应节点的配置信息
+        # View corresponding node configuration information
         node_check $node_list
     fi
 else
-    # 非手动指定节点，指定连接信息，对集群进行相关操作
+    # Not manually specifying nodes, specify connection information, perform related operations on the cluster
     if [[ "update" = $opt_flag ]]; then
         NOW=$(date +"%Y%m%d")
         cp -r /etc/ /etc.bak.${NOW}
-        # fe节点配置修改
+        # FE node configuration modification
         fe_change
-        # be节点配置修改
+        # BE node configuration modification
         be_change
     else
         echo_color red "--------------------------------------------------------------------------------------------------"
-        echo_color red "| 请注意：                                                                                       |"
-        echo_color red "|   磁盘调度算法目前不支持在程序中检测，需要自行检查                                             |"
-        echo_color red "|   时钟同步检查,因不同节点执行时间不同会有差异,相邻两个节点之间时间差值较大可以额外检查时钟同步 |"
+        echo_color red "| Please Note:                                                                                   |"
+        echo_color red "|   Disk scheduling algorithm is currently not supported for detection in the program, need to   |"
+        echo_color red "|   check manually. Clock synchronization check may have differences due to different node       |"
+        echo_color red "|   execution times. If time difference between adjacent nodes is large, check clock sync        |"
         echo_color red "--------------------------------------------------------------------------------------------------"
-        # fe节点进行检查
-        echo_color red "############################################################################################################################ 系统参数检查 ############################################################################################################################"
+        # FE node check
+        echo_color red "############################################################################################################################ System Parameter Check ############################################################################################################################"
         fe_check
         echo -e "\n"
-        # be节点进行检查
+        # BE node check
         be_check
         echo -e "\n"
-        echo_color red "############################################################### 进程参数检查 ###############################################################"
-        # 检查 fe 进程参数
+        echo_color red "############################################################### Process Parameter Check ###############################################################"
+        # Check FE process parameters
         fe_pid_check
         echo -e "\n"
-        # 检查 be 进程参数
+        # Check BE process parameters
         be_pid_check
         echo -e "\n"
-        # 检查集群参数
+        # Check cluster parameters
         checkVariables
     fi
 fi

@@ -1,147 +1,147 @@
 # StarRocks Doctor
 
-StarRocks Doctor 是一个用于诊断和收集 StarRocks 集群信息的命令行工具。它可以帮助用户收集集群状态、配置信息、性能指标等数据，以便进行问题诊断和性能分析。
+StarRocks Doctor is a command-line tool for diagnosing and collecting StarRocks cluster information. It helps users collect cluster status, configuration information, performance metrics, and other data for problem diagnosis and performance analysis.
 
-## 功能特点
+## Features
 
-- 支持多种诊断模块：
-  - 表结构信息收集
-  - 物化视图信息收集
-  - Tablet 元数据收集
-  - 副本状态检查和修复
-  - 会话变量收集
-  - BE/FE 配置收集
-  - 集群状态收集
-  - 性能诊断
-  - 查询分析
-  - BE 节点堆栈跟踪
+- Multiple diagnostic modules:
+  - Table structure information collection
+  - Materialized view information collection
+  - Tablet metadata collection
+  - Replica status check and repair
+  - Session variables collection
+  - BE/FE configuration collection
+  - Cluster state collection
+  - Performance diagnostics
+  - Query analysis
+  - BE node stack trace
 
-- 支持多种输出格式：
-  - JSON（默认）
+- Multiple output formats:
+  - JSON (default)
   - CSV
   - YAML
   - TXT
 
-## 安装要求
+## Installation Requirements
 
 - Python 3.6+
 - mysql-connector-python
-- PyYAML (如果使用 YAML 输出格式)
+- PyYAML (if using YAML output format)
 
 ```bash
 pip install mysql-connector-python pyyaml
 ```
 
-## 使用方法
+## Usage
 
-### 基本用法
+### Basic Usage
 
 ```bash
-python starrocks-doctor.py --host <FE_HOST> --port <FE_PORT> --user <USERNAME> --password <PASSWORD> --module <MODULE_NAME> [其他选项]
+python starrocks-doctor.py --host <FE_HOST> --port <FE_PORT> --user <USERNAME> --password <PASSWORD> --module <MODULE_NAME> [other options]
 ```
 
-### 必需参数
+### Required Parameters
 
-- `--host`: FE 节点主机名或 IP 地址
-- `--port`: FE 节点端口（默认：9030）
-- `--user`: 用户名
-- `--password`: 密码
-- `--module`: 要运行的诊断模块
+- `--host`: FE node hostname or IP address
+- `--port`: FE node port (default: 9030)
+- `--user`: Username
+- `--password`: Password
+- `--module`: Diagnostic module to run
 
-### 可选参数
+### Optional Parameters
 
-- `--output`: 输出目录（默认：./starrocks_diagnostic）
-- `--format`: 输出格式（json/csv/yaml/txt，默认：json）
-- `--name`: 表名、物化视图名或 Tablet ID
-- `--sql_file`: 查询分析模块的 SQL 文件路径
-- `--be_ip`: BE 节点 IP 地址（用于堆栈跟踪模块）
+- `--output`: Output directory (default: ./starrocks_diagnostic)
+- `--format`: Output format (json/csv/yaml/txt, default: json)
+- `--name`: Table name, materialized view name, or Tablet ID
+- `--sql_file`: SQL file path for query analysis module
+- `--be_ip`: BE node IP address (for stack trace module)
 
-### 诊断模块说明
+### Diagnostic Modules
 
-1. `schema`: 收集表结构信息
+1. `schema`: Collect table structure information
    ```bash
    python starrocks-doctor.py --host localhost --user root --password xxx --module schema
    ```
 
-2. `mv`: 收集物化视图信息
+2. `mv`: Collect materialized view information
    ```bash
    python starrocks-doctor.py --host localhost --user root --password xxx --module mv
    ```
 
-3. `tablet`: 收集 Tablet 元数据
+3. `tablet`: Collect Tablet metadata
    ```bash
    python starrocks-doctor.py --host localhost --user root --password xxx --module tablet
    ```
 
-4. `check_replica`: 检查并修复副本状态
+4. `check_replica`: Check and repair replica status
    ```bash
    python starrocks-doctor.py --host localhost --user root --password xxx --module check_replica --name <tablet_id>
    ```
 
-5. `session_vars`: 收集修改过的会话变量
+5. `session_vars`: Collect modified session variables
    ```bash
    python starrocks-doctor.py --host localhost --user root --password xxx --module session_vars
    ```
 
-6. `be_config`: 收集修改过的 BE 配置
+6. `be_config`: Collect modified BE configurations
    ```bash
    python starrocks-doctor.py --host localhost --user root --password xxx --module be_config
    ```
 
-7. `fe_config`: 收集 FE 配置
+7. `fe_config`: Collect FE configurations
    ```bash
    python starrocks-doctor.py --host localhost --user root --password xxx --module fe_config
    ```
 
-8. `all_configs`: 收集所有配置信息
+8. `all_configs`: Collect all configuration information
    ```bash
    python starrocks-doctor.py --host localhost --user root --password xxx --module all_configs
    ```
 
-9. `cluster_state`: 收集集群状态
+9. `cluster_state`: Collect cluster state
    ```bash
    python starrocks-doctor.py --host localhost --user root --password xxx --module cluster_state
    ```
 
-10. `performance_diagnostics`: 收集性能诊断信息
+10. `performance_diagnostics`: Collect performance diagnostic information
     ```bash
     python starrocks-doctor.py --host localhost --user root --password xxx --module performance_diagnostics
     ```
 
-11. `query_dump`: 分析 SQL 文件
+11. `query_dump`: Analyze SQL file
     ```bash
     python starrocks-doctor.py --host localhost --user root --password xxx --module query_dump --sql_file <sql_file_path>
     ```
 
-12. `be_stack`: 获取 BE 节点堆栈跟踪
+12. `be_stack`: Get BE node stack trace
     ```bash
     python starrocks-doctor.py --host localhost --user root --password xxx --module be_stack --be_ip <be_ip>
     ```
 
-## 输出说明
+## Output Description
 
-工具会在指定的输出目录（默认为 `./starrocks_diagnostic`）中生成诊断文件，文件名格式为：
+The tool generates diagnostic files in the specified output directory (default: `./starrocks_diagnostic`). The file naming format is:
 ```
 <module_name>_<timestamp>.<format>
 ```
 
-例如：
+Examples:
 - `table_info_20240315_123456.json`
 - `cluster_state_20240315_123456.csv`
 - `performance_diagnostics_20240315_123456.yaml`
 
-## 注意事项
+## Notes
 
-1. 确保用户具有足够的权限访问所需的信息
-2. 对于大型集群，某些模块（如性能诊断）可能需要较长时间
-3. 建议定期收集诊断信息，以便进行问题追踪和性能分析
-4. 敏感信息（如密码）建议通过环境变量或配置文件提供
+1. Ensure the user has sufficient permissions to access required information
+2. For large clusters, some modules (such as performance diagnostics) may take longer to complete
+3. Regular collection of diagnostic information is recommended for problem tracking and performance analysis
+4. Sensitive information (such as passwords) should be provided through environment variables or configuration files
 
-## 错误处理
+## Error Handling
 
-工具会在遇到错误时提供详细的错误信息，包括：
-- 连接错误
-- 权限错误
-- 查询执行错误
-- 数据收集错误
+The tool provides detailed error information when encountering issues, including:
+- Connection errors
+- Permission errors
+- Query execution errors
+- Data collection errors
 

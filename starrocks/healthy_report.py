@@ -60,7 +60,7 @@ class DbHandler:
                 fields = self.cursor.description
                 return fields, data
             except Exception as e:
-                # 检查是否是“表不存在”的错误
+                # Check if the error is "table does not exist"
                 if "Unknown table" in str(e) or "doesn't exist" in str(e):
                     print(f"\033[33m[Warning] Query failed because table does not exist: {e}\033[0m")
                 else:
@@ -85,10 +85,10 @@ class BaseCheck:
         if not size_str:
             return 0
         try:
-            # 纯数字直接返回字节数
+            # Pure numbers are directly returned as bytes
             if size_str.replace('.', '', 1).isdigit():
                 return float(size_str)
-            # 正则提取数值和单位
+            # Extract number and unit using regex
             match = re.match(r'([0-9.]+)\s*([A-Za-z]+)', size_str)
             if match:
                 num, unit = match.groups()
@@ -123,12 +123,12 @@ class BaseCheck:
         """Get tables for specified databases"""
         valid_tables = {}
         dbs_sets = self.get_all_dbs()
-        
-        # 在 shared_nothing 模式下，总是扫描所有数据库，忽略 databases 参数
-        # 在 shared_data 模式下，如果指定了 databases，则只扫描指定的库
+
+        # In shared_nothing mode, always scan all databases, ignoring the databases parameter
+        # In shared_data mode, if databases is specified, only scan the specified databases
         if self.mode == "shared_nothing" or not databases:
             valid_dbs = dbs_sets.keys()
-        else: # shared_data 模式且指定了 databases
+        else: # shared_data mode and databases is specified
             valid_dbs = databases
 
         for db in valid_dbs:
@@ -157,7 +157,7 @@ class BaseCheck:
 
         fields, result = self.db.query(sql)
         if not result:
-            return None # 表不存在或没有分区
+            return None # Table does not exist or has no partitions
 
         info = {
             "replica_counts": 0,
@@ -198,7 +198,7 @@ class BaseCheck:
 
         fields, result = self.db.query(sql)
         if not result:
-            return None # 表不存在
+            return None # Table does not exist
 
         tablet_list = [
             self.convert_size(line['DataSize']) 
@@ -231,7 +231,7 @@ class BaseCheck:
 
                 table_info = self.get_table_info(db, table, replica, bucket, debug)
                 if not table_info or not table_info["replica_counts"]:
-                    continue # 如果表信息为空（可能表不存在或无分区），则跳过
+                    continue # If table info is empty (table may not exist or has no partitions), skip it
 
                 schema = False
                 table_schema = self.get_table_schema(db, table, debug)
@@ -240,7 +240,7 @@ class BaseCheck:
                                           table_schema[-1], re.M | re.I))
 
                 tablet_array = self.get_tablet_info(db, table, debug)
-                # 如果 get_tablet_info 返回 None (表不存在), 创建一个空数组以避免后续操作失败
+                # If get_tablet_info returns None (table does not exist), create an empty array to avoid subsequent operation failures
                 if tablet_array is None:
                     tablet_array = np.array([])
 
@@ -249,7 +249,7 @@ class BaseCheck:
                        tablet_array.shape in ((0,), (1,))):
                     sqrt = np.sqrt(np.var(tablet_array, ddof=1))
 
-                # 保留原始的 replica_partitions，不去掉空分区
+                # Keep the original replica_partitions, do not remove empty partitions
                 replica_partitions = table_info["replica_partition"]
 
 

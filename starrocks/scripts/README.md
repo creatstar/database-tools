@@ -1,25 +1,25 @@
-# starrocks 基础环境检查脚本
-需要打通执行该脚本的节点到其他节点的ssh免密
+# StarRocks Environment Check Script
+SSH passwordless authentication is required from the node executing this script to other nodes.
 
 ```shell
 sh ./env_check.sh -h$fe_ip -uroot -P9030 -pxxx
 ```
 
-# 检查be节点的brpc是否卡住，并打印stack
-修改对应的参数
+# Check if BE Node BRPC is Stuck and Print Stack
+Modify the corresponding parameters.
 
 ```shell
 nohup sh ./check_brpc.sh 2>&1 >> brpc.log &
 ```
 
-# 检查fe是否死锁并自动重启
+# Check FE for Deadlock and Auto-restart
 
 ```shell
 nohup sh ./check_deadlock.sh 2>&1 >> deadlock.log &
 ```
 
-# 按照表粒度备份和恢复
-执行前需要修改对应的集群连接信息和db、table信息，先backup再restore
+# Table-Level Backup and Restore
+Before execution, modify the corresponding cluster connection information and database/table information. Run backup first, then restore.
 
 ```shell
 nohup sh ./backup.sh &
@@ -29,18 +29,18 @@ nohup sh ./backup.sh &
 nohup sh ./restore.sh &
 ```
 
-可以通过查看执行脚本目录下的backup_$(db}.log日志分析哪些表backup失败
+You can check the backup_${db}.log file in the script execution directory to analyze which tables failed to backup.
 
-失败关键字：
+Failure keywords:
 
 ```text
 Failed to execute the backup command in table：${tblName}
 The table ${tblName} backup failed.
 ```
 
-可以通过查看执行脚本目录下的restore_$(db_target}.log日志分析哪些表restore失败
+You can check the restore_${db_target}.log file in the script execution directory to analyze which tables failed to restore.
 
-失败关键字：
+Failure keywords:
 
 ```text
 Failed to execute the restore command in table：${tblName}
@@ -48,8 +48,8 @@ The snapshotname of the table ${tblName} does not exist!
 The table ${tblName} restore is failed.
 ```
 
-# 按照分区粒度备份和恢复
-执行前需要修改对应的集群连接信息和db、table信息，先backup再restore
+# Partition-Level Backup and Restore
+Before execution, modify the corresponding cluster connection information and database/table information. Run backup first, then restore.
 
 ```shell
 nohup sh ./backup_partitions.sh &
@@ -58,18 +58,18 @@ nohup sh ./backup_partitions.sh &
 nohup sh ./restore_partitions.sh &
 ```
 
-可以通过查看执行脚本目录下的backup_$(db}_pt.log日志分析哪些表backup失败
+You can check the backup_${db}_pt.log file in the script execution directory to analyze which tables failed to backup.
 
-失败关键字：
+Failure keywords:
 
 ```text
 Failed to execute the backup command in table：${tblName}_${partitionName}
 The table ${tblName}_${partitionName} backup failed.
 ```
 
-可以通过查看执行脚本目录下的restore_$(db_target}_pt.log日志分析哪些表restore失败
+You can check the restore_${db_target}_pt.log file in the script execution directory to analyze which tables failed to restore.
 
-失败关键字：
+Failure keywords:
 
 ```text
 The partition：${tblName}_${partitionName} snapshot ${snapshotname} not OK
@@ -78,13 +78,13 @@ The snapshotname of the partition ${tblName}_${partitionName} does not exist!
 The partition ${tblName}_${partitionName} restore is failed.
 ```
 
-# 阿里云机器初始化脚本
+# Alibaba Cloud Machine Initialization Script
 
 ```shell
 sh ./init_ali.sh
 ```
 
-# aws 机器初始化脚本
+# AWS Machine Initialization Script
 
 ```shell
 sh ./init_aws.sh

@@ -1,10 +1,10 @@
-# SQL语法和结果校验
+# SQL Syntax and Result Validation
 
-## audit插件方式
-参考 https://docs.starrocks.io/zh/docs/administration/audit_loader/ 安装audit插件
-将最近一周的audit导出，升级前后分别执行
+## Audit Plugin Method
+Refer to https://docs.starrocks.io/zh/docs/administration/audit_loader/ to install the audit plugin.
+Export the audit logs from the last week and execute before and after the upgrade.
 
-## 导出sql
+## Export SQL
 
 ```sql
 mysql -h$sr_host -uroot -P9030 -pxxx -Dstarrocks_audit_db__ -e 'select stmt \
@@ -20,22 +20,22 @@ and stmt not like "set%" \
 group by stmt'|awk 'NR!=1{print $0";"}' > 1week_audit.sql
 ```
 
-1week_audit.sql中有比较多的\t和\n截断sql，通过下面方法统一处理
+The 1week_audit.sql file contains many \t and \n characters that break the SQL statements. Process them uniformly with the following method:
 
 ```shell
 sed -i -z 's/\n//g' 1week_audit.sql
 sed -i 's/\\t\\t//g' 1week_audit.sql
 ```
 
-## sql回归
-升级前后分别执行以下脚本，注意升级前命名日志文件为result_before.txt/error_before.txt，升级后命名日志文件为result_after.txt/error_after.txt
+## SQL Regression
+Execute the following script before and after the upgrade. Note: name the log files result_before.txt/error_before.txt before the upgrade, and result_after.txt/error_after.txt after the upgrade.
 
 ```shell
-#fe ip
+# FE IP
 fe_ip=xxx
-#root用户密码
+# Root user password
 password=xxx
-#要执行的sql文件名字
+# SQL file name to execute
 sql_file=1week_audit.sql
 
 
@@ -52,11 +52,11 @@ do
 done
 ```
 
-## 对比结果
-result_before.txt表示升级前的执行结果，result_after.txt表示升级后的执行结果
-error_after.txt表示升级后查询错误结果,error_after.txt表示升级后查询错误结果
+## Compare Results
+result_before.txt represents the execution results before the upgrade, result_after.txt represents the execution results after the upgrade.
+error_before.txt represents query errors before the upgrade, error_after.txt represents query errors after the upgrade.
 
 ```shell
-vimdiff error_after_before.txt error_after.txt
+vimdiff error_before.txt error_after.txt
 vimdiff result_before.txt result_after.txt
 ```

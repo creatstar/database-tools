@@ -1,23 +1,23 @@
 #!/bin/bash
 # -*- coding: utf-8 -*-
 
-# 定义日志的起始时间
+# Define log start and end times
 start_time=$(date -v -1H +"%Y-%m-%d %H:%M")
 end_time=$(date +"%Y-%m-%d %H:%M")
 
-# 定义FE相关信息
+# Define FE related information
 fe_ip_list=("cs01" "cs02" "cs03")
 fe_ssh_port=22
 user="root"
 password=""
 fe_port=8232
 
-# 定义BE相关信息
+# Define BE related information
 be_ip_list=("cs01" "cs03")
 be_ssh_port=22
 be_port=8242
 
-# 定义帮助信息函数
+# Define help message function
 show_help() {
     echo "Usage: $0 : Fetch logs of the given node. [options]"
     echo "Example: "
@@ -90,36 +90,36 @@ test() {
 # test
 
 
-# 定义日志的临时存储目录
+# Define temporary storage directory for logs
 des_log_dir="/tmp/all_log-$(date +'%Y-%m-%d_%H-%M')"
 mkdir -p "$des_log_dir"
 
 fetch_all_log(){
-    # 循环远程执行脚本，并获取文件列表
+    # Loop to execute script remotely and get file list
     for ip in "${ip_list[@]}"; do
         echo ""
         echo $(date "+%Y-%m-%d %H:%M:%S") "Begin to fetch $file_name_patten logs from IP: $ip ..."
-        # 将脚本发送到远程主机
+        # Send script to remote host
         mkdir -p "$des_log_dir"
         scp -P $ssh_port log_fetch.sh $ip:/tmp/log_fetch.sh
 
         echo $(date "+%Y-%m-%d %H:%M:%S") "Collecting $file_name_patten logs on IP: $ip ..."
-        # 在远程主机上执行脚本，并获取文件列表
+        # Execute script on remote host and get file list
         remote_files=$(ssh -p"$ssh_port" "$ip" "bash /tmp/log_fetch.sh -i $ip $script_args")
-        # 判断remote_files是否为空
+        # Check if remote_files is empty
         if [ ${#remote_files[@]} -eq 0 ]; then
             echo $(date "+%Y-%m-%d %H:%M:%S") "No files found on $ip. Skipping..."
             continue
         fi
 
         echo $(date "+%Y-%m-%d %H:%M:%S") "Fetching $file_name_patten logs from IP: $ip ..."
-        # 将远程文件拉取到本地
+        # Pull remote files to local
         echo "${remote_files[@]}"
         mkdir -p $des_log_dir/"$ip"_"$file_name_patten"_log
         for remote_file in "${remote_files[@]}"; do
             if [[ $remote_file =~ /tmp/.*${ip}.* ]]; then
                 scp -P $ssh_port $ip:"$remote_file" $des_log_dir/"$ip"_"$file_name_patten"_log/
-                # 删除远程主机上的脚本1和文件列表中的文件
+                # Delete script and files from file list on remote host
                 # ssh $ip "rm "$remote_file""
             else
                 echo $remote_file
@@ -128,10 +128,10 @@ fetch_all_log(){
         # ssh $ip "rm $des_log_dir/log_fetch.sh"
 
         echo $(date "+%Y-%m-%d %H:%M:%S") "Compressing $file_name_patten logs on localhost ..."
-        # 压缩打包文件
+        # Compress and package files
         tar -cvzPf $des_log_dir/"$ip"_"$file_name_patten"_log.tar.gz $des_log_dir/"$ip"_"$file_name_patten"_log >/dev/null
 
-        # 删除本地文件夹
+        # Delete local folder
         # rm -rf $des_log_dir/"$ip"_"$file_name_patten"_log
     done
 }

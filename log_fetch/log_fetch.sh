@@ -1,7 +1,7 @@
 #!/bin/bash
 # -*- coding: utf-8 -*-
 
-# 参数设置
+# Parameter settings
 ip="127.0.0.1"
 start_time=$(date -v -1H +"%Y-%m-%d %H:%M")
 end_time=$(date +"%Y-%m-%d %H:%M")
@@ -9,11 +9,11 @@ user="root"
 password=""
 port="8242"
 
-# 日志起始时间格式
+# Log start time patterns
 be_log_patten="^[I|W|E][0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2}"
 fe_log_patten="^[0-9]{4}-[0-9]{2}-[0-9]{2}(T| )[0-9]{2}:[0-9]{2}:[0-9]{2}"
 
-# 定义帮助信息函数
+# Define help message function
 show_help() {
     echo "Usage: $0 : Fetch logs of the current node. [options]"
     echo "Example:"
@@ -59,46 +59,46 @@ test() {
 # test
 
 
-# 将时间转换为Unix时间戳
+# Convert time to Unix timestamp
 start_timestamp=$(date -d "$start_time" +%s)
 end_timestamp=$(date -d "$end_time" +%s)
 
-# 定义日志的临时存储目录
+# Define temporary storage directory for logs
 des_log_dir="/tmp/log-$(date +'%Y-%m-%d_%H-%M')"
 mkdir -p "$des_log_dir"
 
-# 获取fe或be的日志的函数
+# Function to fetch FE or BE logs
 fetch_log(){
     if [ -z "$log_directory" ]; then
-        echo $(date "+%Y-%m-%d %H:%M:%S") "Cann't find the log directory of $log_name_patten" 
+        echo $(date "+%Y-%m-%d %H:%M:%S") "Cann't find the log directory of $log_name_patten"
         log_files=()
     else
         log_files=$(find $log_directory -name "$log_name_patten*" -type f -print0 | xargs -0 ls -ltr | awk '{print $NF}')
     fi
     target_logs_tar=()
-    # 循环处理每个日志文件
+    # Loop through each log file
     for log_file in $log_files
     do
         # echo $log_file $(date "+%Y-%m-%d %H:%M:%S")
-        # 防御下，万一格式不对直接退出后续处理逻辑
+        # Safety check: exit subsequent logic if format is incorrect
         if [[ "$log_file" != *"$log_name_patten"* ]]; then
             # echo $(date "+%Y-%m-%d %H:%M:%S") "The name format of" $log_file "is not like" *"$log_name_patten"*
             break
         fi
-        # 获取文件大小（以字节为单位），如果文件大小是0，跳过
+        # Get file size in bytes, skip if file size is 0
         file_size=$(stat -c%s "$log_file")
         if [ "$file_size" -eq 0 ]; then
             continue
         fi
-        # 如果是fe.out或者be.out的话，看文件大小，如果小于1G之间cp后压缩，否则取最新的3000行日志
+        # For fe.out or be.out, check file size: if less than 1G, copy and compress, otherwise take the latest 3000 lines
         if [ "$fetch_model" == "2" ]; then
             log_name="$des_log_dir/${ip}_${log_name_patten}"
-            # 判断文件大小是否小于1G（1GB = 1024 * 1024 * 1024 字节）
+            # Check if file size is less than 1G (1GB = 1024 * 1024 * 1024 bytes)
             if [ "$file_size" -lt $((1024*1024*1024)) ]; then
-                # 压缩文件
+                # Compress file
                 cp "$log_file" "$log_name"
             else
-                # 取最后3000行数据
+                # Take the last 3000 lines
                 tail -n 3000 "$log_file" > "$log_name"
             fi
             tar -cvzPf "$log_name.tar.gz" "$log_name" >/dev/null
@@ -107,7 +107,7 @@ fetch_log(){
             break
         fi
 
-        # 获取日志文件的第一行和最后一行对应的时间戳
+        # Get timestamps corresponding to the first and last lines of the log file
         first_time=$(head -n 100 "$log_file" |grep -oE "$log_time_patten" |head -n 1)
         last_time=$(tail -n 100 "$log_file" |grep -oE "$log_time_patten" |tail -n 1)
         if [[ $log_file == *be* ]]; then
@@ -120,28 +120,28 @@ fetch_log(){
         first_timestamp=$(date -d "$first_time" +%s)
         last_timestamp=$(date -d "$last_time" +%s)
 
-        # 日志命名的时间
+        # Time for log naming
         log_first_time=$(date -d "$first_time" "+%Y%m%d-%H%M")
         log_start_time=$(date -d "$start_time" "+%Y%m%d-%H%M")
 
-        # 判断日志文件是否在所需范围内
+        # Determine if log file is within required range
         if [[ $first_timestamp -gt $end_timestamp ]]; then
-            # 第一行日志对应的时间戳大于给定的结束时间，结束对该ip节点的循环
+            # Timestamp of first log line is greater than given end time, end loop for this IP node
             break
         elif [[ $last_timestamp -lt $start_timestamp ]]; then
-            # 最后一行日志对应的时间戳小于给定的起始时间，结束对这个日志的查找
+            # Timestamp of last log line is less than given start time, end search for this log
             continue
         elif [[ $first_timestamp -ge $start_timestamp ]]; then
-            # 第一行日志对应的时间戳大于等于给定的起始时间
+            # Timestamp of first log line is greater than or equal to given start time
             log_name="$des_log_dir/${ip}_${log_name_patten}_${log_first_time}"
             if [ "$fetch_model" == "1" ]; then
                 cp "$log_file" "$log_name"
             else
                 if [[ $last_timestamp -le $end_timestamp ]]; then
-                    # 最后一行日志对应的时间戳小于等于给定的结束时间，直接获取整个文件
+                    # Timestamp of last log line is less than or equal to given end time, get entire file
                     cp "$log_file" "$log_name"
                 else
-                    # 最后一行日志对应的时间戳大于给定的结束时间，获取需要的日志
+                    # Timestamp of last log line is greater than given end time, get required logs
                     end_line=$(grep -n -m 1 -E "^$end_time_patten" "$log_file" | cut -d':' -f1)
                     sed -n "1,$end_line p" "$log_file" > "$log_name"
                 fi
@@ -150,18 +150,18 @@ fetch_log(){
             target_logs_tar+=("$log_name.tar.gz")
             # rm "$log_name"
         elif [[ $first_timestamp -lt $start_timestamp ]]; then
-            # 第一行日志对应的时间戳小于给定的起始时间
+            # Timestamp of first log line is less than given start time
             log_name="$des_log_dir/${ip}_${log_name_patten}_${log_start_time}"
             if [ "$fetch_model" == "1" ]; then
                 cp "$log_file" "$log_name"
             else
-                # 先通过grep定位到第一行大于等于给定的起始时间的日志
+                # First use grep to locate the first line greater than or equal to the given start time
                 start_line=$(grep -n -m 1 -E "^$start_time_patten" "$log_file" | cut -d':' -f1)
                 if [[ $last_timestamp -le $end_timestamp ]]; then
-                    # 最后一行日志对应的时间戳小于等于给定的结束时间，直接获取整个文件
+                    # Timestamp of last log line is less than or equal to given end time, get entire file
                     sed -n "$start_line,\$p" "$log_file" > "$log_name"
                 else
-                    # 最后一行日志对应的时间戳大于给定的结束时间，获取需要的日志
+                    # Timestamp of last log line is greater than given end time, get required logs
                     end_line=$(grep -n -m 1 -E "^$end_time_patten" "$log_file" | cut -d':' -f1)
                     sed -n "$start_line,$end_line p" "$log_file" > "$log_name"
                 fi
@@ -175,22 +175,22 @@ fetch_log(){
 }
 
 
-# 若是传参设置了password的话便是只获取fe的日志，否则只获取be的日志
+# If password parameter is set, fetch FE logs only, otherwise fetch BE logs only
 if [ -z "$password" ]; then
     file_array=()
     log_directory=$(curl -s 127.0.0.1:"$port"/varz|grep sys_log_dir|awk -F "=" '{print $2}')
     log_time_patten=$be_log_patten
     start_time_patten=$(date -d "$start_time" "+[I|W|E]%m%d %H:%M")
     end_time_patten=$(date -d "$end_time" "+[I|W|E]%m%d %H:%M")
-    # 获取be.INFO日志
+    # Fetch be.INFO logs
     log_name_patten="be.INFO"
     fetch_model=0
     file_array+=($(fetch_log))
-    # 获取be.out日志
+    # Fetch be.out logs
     log_name_patten="be.out"
     fetch_model=2
     file_array+=($(fetch_log))
-    # 获取be的运行配置
+    # Fetch BE runtime configuration
     log_name="$des_log_dir/${ip}_be_run_$(date +'%Y%m%d').conf"
     curl -s 127.0.0.1:"$port"/varz |sed -E 's/.*>/''/g'|grep -v '^\s*$' > "$log_name"
     file_array+=("$log_name")
@@ -199,19 +199,19 @@ else
     log_time_patten=$fe_log_patten
     start_time_patten=$(date -d "$start_time" "+%Y-%m-%d(T| )%H:%M")
     end_time_patten=$(date -d "$end_time" "+%Y-%m-%d(T| )%H:%M")
-    # 获取fe.log日志
+    # Fetch fe.log logs
     log_name_patten="fe.log"
     fetch_model=0
     file_array+=($(fetch_log))
-    # 获取fe.gc.log日志
+    # Fetch fe.gc.log logs
     log_name_patten="fe.gc.log"
     fetch_model=1
     file_array+=($(fetch_log))
-    # 获取fe.out日志
+    # Fetch fe.out logs
     log_name_patten="fe.out"
     fetch_model=2
     file_array+=($(fetch_log))
-    # 获取fe的运行配置
+    # Fetch FE runtime configuration
     log_name="$des_log_dir/${ip}_fe_run_$(date +'%Y%m%d').conf"
     curl -s -u "$user":"$password" 127.0.0.1:"$port"/variable |sed -E 's/.*>/''/g'|grep -v '^\s*$' > "$log_name"
     file_array+=("$log_name")

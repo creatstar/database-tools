@@ -2,36 +2,36 @@
 #!/bin/bash
 
 
-#源集群 数据库名
+# Source cluster database name
 db_source=xxx
-#目标集群 数据库名
+# Target cluster database name
 db_target=xxx
-#fe ip，源集群ip
+# FE IP, source cluster IP
 fe_ip_source=xxx
-#fe ip，目标集群ip
+# FE IP, target cluster IP
 fe_ip_target=xxx
-#源集群 root用户密码
+# Source cluster root user password
 password_source=xxx
-#目标集群 root用户密码
+# Target cluster root user password
 password_target=xxx
-#需要restore的表
+# Table to restore
 tblName=xxx
-#获取需要restore表的所有分区
+# Get all partitions of the table to restore
 partitions=`mysql -h ${fe_ip_source} -uroot -P9030 -p${password_source} -e "use ${db_source};show partitions from ${tblName}" | awk 'NR!=1{print $2}'`
 partitionList=($partitions)
-#是否有制作好的镜像
+# Whether the snapshot is ready
 snu_status=""
-#
+# Partition name
 partitionName=xxx
-#snapshot name
+# Snapshot name
 snapshotname=""
-#snu_status状态是否为 FINISHED
+# Whether snu_status is FINISHED
 ifFinish=""
-#源集群 RepositoryName
+# Source cluster repository name
 RepositoryName_source=xxx
-#目标集群 RepositoryName
+# Target cluster repository name
 RepositoryName_target=xxx
-#间隔多久采集一次信息，默认20s
+# Interval for collecting information, default 20s
 interval=20
 
 for i in ${partitionList[@]}
@@ -82,7 +82,7 @@ for i in ${partitionList[@]}
 		fi
     done
 
-echo "所有表都Restore完成！"
+echo "All partitions restore completed!"
 exit 0
 
     

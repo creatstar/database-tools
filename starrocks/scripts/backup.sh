@@ -1,28 +1,28 @@
       
 #!/bin/bash
 
-#数据库名
+# Database name
 db=xxx
-#fe ip，源集群
+# FE IP, source cluster
 fe_ip=xxx
-#root用户密码
+# Root user password
 password=xxx
-#需要备份的表，表之间按照空格分开
+# Tables to backup, separated by space
 tableList=(tb1 tb2 tb3)
 #tableList=(${tables//,/ })
-#正在操作的表
+# Current table being operated on
 tblName=""
-#执行结果
+# Execution result
 showbackup=""
-#status状态是否为FINISHED
+# Whether status is FINISHED
 ifFinish=1
-#status 状态是否为 UPLOADING
+# Whether status is UPLOADING
 ifUpLoading=0
-#snapshot name
+# Snapshot name
 snapshotname=""
-#RepositoryName
+# Repository name
 repositoryName=xxx
-#间隔多久采集一次信息，默认10s
+# Interval for collecting information, default 10s
 interval=10
 
 for i in ${tableList[@]}
@@ -65,7 +65,7 @@ for i in ${tableList[@]}
             done
     done
 
-echo "所有表都backup完成！"
+echo "All tables backup completed!"
 exit 0
 
     

@@ -92,7 +92,7 @@ function be_port_check(){
 
 function disk_check(){
     echo ""
-    echo "############################ 磁盘容量检查 #############################"
+    echo "############################ check disk capacity #############################"
     # disk space > 80%
     n=0
     for var in `df -hP | grep '^/dev/*' | awk '{print $5}' | sed 's/\([0-9]*\).*/\1/'`

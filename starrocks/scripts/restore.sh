@@ -2,32 +2,32 @@
 #!/bin/bash
 
 
-#源集群数据库名
+# Source cluster database name
 db_source=xxx
-#目标集群数据库名
+# Target cluster database name
 db_target=xxx
-#fe ip，源集群ip
+# FE IP, source cluster IP
 fe_ip_=xxx
-#fe ip，目标集群ip
+# FE IP, target cluster IP
 fe_ip_target=xxx
-#源集群 root用户密码
+# Source cluster root user password
 password_source=xxx
-#目标集群 root用户密码
+# Target cluster root user password
 password_target=xxx
-#需要备份的表，表之间按照空格分开
+# Tables to backup, separated by space
 tableList=(tb1 tb2 tb3)
 tblName=""
-#是否有制作好的镜像
+# Whether the snapshot is ready
 snu_status=""
-#snapshot name
+# Snapshot name
 snapshotname=""
-#snu_status状态是否为 FINISHED
+# Whether snu_status is FINISHED
 ifFinish=""
-#源集群 RepositoryName
+# Source cluster repository name
 RepositoryName_source=xxx
-#目标集群 RepositoryName
+# Target cluster repository name
 RepositoryName_target=xxx
-#间隔多久采集一次信息，默认20s
+# Interval for collecting information, default 20s
 interval=20
 
 for i in ${tableList[@]}
@@ -70,7 +70,7 @@ for i in ${tableList[@]}
 		fi
     done
 
-echo "所有表都Restore完成！"
+echo "All tables restore completed!"
 exit 0
 
     

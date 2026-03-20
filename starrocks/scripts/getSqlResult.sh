@@ -1,37 +1,37 @@
 #!/bin/bash
 
-# 数据库配置
+# Database configuration
 DB_HOST="dwh-dbr16-lp2"
 DB_USER="jing_d"
 DB_PASSWORD="dwukiRP2MBMn"
 DB_PORT="9030"
 
-# 默认配置
+# Default configuration
 DEFAULT_SQL_FILE="query.sql"
 DEFAULT_OUTPUT_FILE="output.csv"
 
-# 显示帮助信息
+# Display help message
 function show_help() {
-    echo "用法: $0 [选项] [SQL文件路径]"
-    echo "执行SQL文件并将结果输出到CSV文件"
+    echo "Usage: $0 [options] [SQL_file_path]"
+    echo "Execute SQL file and output results to CSV file"
     echo ""
-    echo "选项:"
-    echo "  -h, --help            显示此帮助信息"
-    echo "  -o, --output FILE     指定输出CSV文件路径 (默认: $DEFAULT_OUTPUT_FILE)"
-    echo "  -d, --database NAME   指定要使用的数据库"
-    echo "  -H, --no-header       不输出列名（默认输出）"
+    echo "Options:"
+    echo "  -h, --help            Display this help message"
+    echo "  -o, --output FILE     Specify output CSV file path (default: $DEFAULT_OUTPUT_FILE)"
+    echo "  -d, --database NAME   Specify database to use"
+    echo "  -H, --no-header       Do not output column names (default: output)"
     echo ""
-    echo "如果未指定SQL文件路径，默认使用: $DEFAULT_SQL_FILE"
+    echo "If SQL file path is not specified, default is: $DEFAULT_SQL_FILE"
     exit 0
 }
 
-# 初始化变量
+# Initialize variables
 SQL_FILE=""
 OUTPUT_FILE="$DEFAULT_OUTPUT_FILE"
 DATABASE=""
 SKIP_HEADER="false"
 
-# 解析命令行参数
+# Parse command line arguments
 while [[ $# -gt 0 ]]; do
     case "$1" in
         -h|--help)
@@ -50,12 +50,12 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         *)
-            # 第一个非选项参数视为SQL文件路径
+            # First non-option argument is treated as SQL file path
             if [[ -z "$SQL_FILE" ]]; then
                 SQL_FILE="$1"
                 shift
             else
-                echo "错误: 不支持的参数 '$1'" >&2
+                echo "Error: Unsupported parameter '$1'" >&2
                 show_help
             fi
             ;;
@@ -74,70 +74,70 @@ SQL_FILE=$(realpath -s "$SQL_FILE")
 OUTPUT_DIR=$(dirname "$OUTPUT_FILE")
 
 if [[ ! -f "$SQL_FILE" ]]; then
-    echo "错误：SQL文件 '$SQL_FILE' 不存在！" >&2
+    echo "Error: SQL file '$SQL_FILE' does not exist!" >&2
     exit 1
 fi
 
 if [[ ! -d "$OUTPUT_DIR" ]]; then
-    echo "错误：输出目录 '$OUTPUT_DIR' 不存在！" >&2
+    echo "Error: Output directory '$OUTPUT_DIR' does not exist!" >&2
     exit 1
 fi
 
 if [[ ! -w "$OUTPUT_DIR" ]]; then
-    echo "错误：没有写入权限到 '$OUTPUT_DIR'！" >&2
+    echo "Error: No write permission to '$OUTPUT_DIR'!" >&2
     exit 1
 fi
 
-# 构建MySQL命令 - 直接在命令行中传递密码
+# Build MySQL command - pass password directly in command line
 MYSQL_CMD="mysql -h $DB_HOST -u $DB_USER -p$DB_PASSWORD -P $DB_PORT"
 
 if [[ -n "$DATABASE" ]]; then
     MYSQL_CMD="$MYSQL_CMD -D $DATABASE"
 fi
 
-# 根据选项决定是否跳过列名
+# Decide whether to skip column names based on option
 if [[ "$SKIP_HEADER" == "true" ]]; then
     MYSQL_CMD="$MYSQL_CMD --batch --raw  --skip-column-names --execute"
 else
-    # 确保默认输出列名
+    # Ensure column names are output by default
     MYSQL_CMD="$MYSQL_CMD --batch --raw  --execute"
 fi
 
 SQL_COMMAND="source $SQL_FILE"
 
-echo "正在执行SQL文件: $SQL_FILE"
-echo "输出文件: $OUTPUT_FILE"
+echo "Executing SQL file: $SQL_FILE"
+echo "Output file: $OUTPUT_FILE"
 
-# 执行SQL并捕获错误，同时忽略密码警告
+# Execute SQL and capture errors, while ignoring password warnings
 temp_output=$(mktemp)
 temp_error=$(mktemp)
 
-# 执行命令并捕获输出和错误
+# Execute command and capture output and errors
 if $MYSQL_CMD "$SQL_COMMAND" > "$temp_output" 2> "$temp_error"; then
-    # 命令成功执行
+    # Command executed successfully
     cp "$temp_output" "$OUTPUT_FILE"
-    echo "SQL执行完成,结果已输出到 $OUTPUT_FILE"
-    
+    echo "SQL execution completed, results output to $OUTPUT_FILE"
+
     line_count=$(wc -l < "$OUTPUT_FILE")
-    echo "输出行数: $line_count"
+    echo "Output line count: $line_count"
 else
-    # 命令执行失败，检查错误是否只是密码警告
+    # Command execution failed, check if error is only password warning
     has_real_error=$(grep -v "Using a password on the command line interface can be insecure" "$temp_error")
-    
+
     if [[ -n "$has_real_error" ]]; then
-        # 存在真实错误，显示错误信息
-        echo "SQL执行失败!错误信息:" >&2
+        # Real error exists, display error message
+        echo "SQL execution failed! Error message:" >&2
         grep -v "Using a password on the command line interface can be insecure" "$temp_error" >&2
         exit 1
     else
-        # 只有密码警告，命令实际上成功执行
+        # Only password warning, command actually executed successfully
         cp "$temp_output" "$OUTPUT_FILE"
-        echo "SQL执行完成,结果已输出到 $OUTPUT_FILE"
-        
+        echo "SQL execution completed, results output to $OUTPUT_FILE"
+
         line_count=$(wc -l < "$OUTPUT_FILE")
-        echo "输出行数: $line_count"
+        echo "Output line count: $line_count"
     fi
 fi
 
-# 清理临时文件
+# Clean up temporary files
 rm -f "$temp_output" "$temp_error"

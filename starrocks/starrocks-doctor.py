@@ -53,7 +53,7 @@ class StarRocksDoctor:
             cursor.close()
     
     def get_leader_fe(self):
-        """Get the leader FE"""
+        """Get the leader FE node"""
         fe_instances = self.execute_query("show frontends")
         for fe in fe_instances:
             if fe['Role'] == 'LEADER':
@@ -61,7 +61,7 @@ class StarRocksDoctor:
         return None
     
     def get_fes(self):
-        """Get all FE"""
+        """Get all FE nodes"""
         fes = []
         fe_instances = self.execute_query("show frontends")
         for fe in fe_instances:
@@ -241,7 +241,7 @@ class StarRocksDoctor:
     def _convert_to_mb(self, size_str):
         """Convert size string to MB
         Args:
-            size_str: Size string with unit (e.g. '14.2GB', '12KB', '977B')
+            size_str: Size string with unit (e.g., '14.2GB', '12KB', '977B')
         Returns:
             float: Size in MB
         """
@@ -315,8 +315,8 @@ class StarRocksDoctor:
                     # Try to get partition info and data size from information_schema.partitions_meta first
                     try:
                         meta_query = """
-                            SELECT PARTITION_NAME, DATA_SIZE, ROW_COUNT 
-                            FROM information_schema.partitions_meta 
+                            SELECT PARTITION_NAME, DATA_SIZE, ROW_COUNT
+                            FROM information_schema.partitions_meta
                             WHERE DB_NAME = %s AND TABLE_NAME = %s
                         """
                         meta_results = self.execute_query(meta_query, (db_name, table_name))
@@ -340,13 +340,13 @@ class StarRocksDoctor:
                             # Get tablets if applicable
                             tablets = self.execute_query(f"SHOW TABLETS FROM `{db_name}`.`{table_name}`")
                             table_info['tablets'] = tablets if tablets else []
-                            
+
                             # Try to get row count
                             row_count = self.execute_query(f"SELECT COUNT(*) AS count FROM `{db_name}`.`{table_name}`")
                             if row_count:
                                 table_info['total_row_count'] = row_count[0]['count']
                         except:
-                            pass  # Skip if we can't get row count
+                            pass  # Skip if we cannot get row count
 
                     schema_info[db_name][table_name] = table_info
 
@@ -400,7 +400,7 @@ class StarRocksDoctor:
                     
                     if ref_type != 'MATERIALIZED_VIEW':
                         # Add base table to dependencies
-                        if not any(bt['database'] == ref_db and bt['name'] == ref_name 
+                        if not any(bt['database'] == ref_db and bt['name'] == ref_name
                                  for bt in dependencies['base_tables']):
                             dependencies['base_tables'].append({
                                 'database': ref_db,
@@ -408,24 +408,24 @@ class StarRocksDoctor:
                                 'type': ref_type
                             })
                     elif ref_type == 'MATERIALIZED_VIEW':
-                        # Get the nested MV's dependencies
+                        # Get the nested materialized view's dependencies
                         mv_deps = self._get_all_dependencies(ref_db, ref_name, visited)
-                        
-                        # Add this MV to the list with its own dependencies
+
+                        # Add this materialized view to the list with its own dependencies
                         dependencies['materialized_views'].append({
                             'database': ref_db,
                             'name': ref_name,
                             'type': ref_type,
                             'dependencies': mv_deps
                         })
-                        
-                        # Add all nested MVs' base tables to the main base_tables list
+
+                        # Add all nested materialized views' base tables to the main base_tables list
                         if 'materialized_views' in mv_deps:
                             for nested_mv in mv_deps['materialized_views']:
                                 if 'dependencies' in nested_mv and 'base_tables' in nested_mv['dependencies']:
                                     for base_table in nested_mv['dependencies']['base_tables']:
-                                        if not any(bt['database'] == base_table['database'] and 
-                                                 bt['name'] == base_table['name'] 
+                                        if not any(bt['database'] == base_table['database'] and
+                                                 bt['name'] == base_table['name']
                                                  for bt in dependencies['base_tables']):
                                             dependencies['base_tables'].append(base_table)
             
@@ -509,8 +509,8 @@ class StarRocksDoctor:
                     # Try to get partition info and data size from information_schema.partitions_meta first
                     try:
                         meta_query = """
-                            SELECT PARTITION_NAME, DATA_SIZE, ROW_COUNT 
-                            FROM information_schema.partitions_meta 
+                            SELECT PARTITION_NAME, DATA_SIZE, ROW_COUNT
+                            FROM information_schema.partitions_meta
                             WHERE DB_NAME = %s AND TABLE_NAME = %s
                         """
                         meta_results = self.execute_query(meta_query, (db_name, mv_name))
@@ -537,7 +537,7 @@ class StarRocksDoctor:
             return {}
 
     def collect_tablet_metadata(self, tablet_id=None):
-        """Collect tablet metadata information including three replicas
+        """Collect tablet metadata information including replicas
         Args:
             tablet_id: Optional. If specified, only collect info for this tablet
         """
@@ -649,7 +649,7 @@ class StarRocksDoctor:
             # Check each replica for issues
             for replica in replicas:
                 if set_bad_count > 0:
-                    break  # Skip remaining replicas if we've already set one as bad
+                    break  # Skip remaining replicas if we have already set one as bad
 
                 if replica.get('LstFailedVersion') != '-1' or replica.get('IsErrorState') == 'true':
                     backend_id = replica.get('BackendId')
@@ -933,13 +933,13 @@ class StarRocksDoctor:
             return {}
 
     def check_empty_partitions(self, limit=100):
-        """检查数据为空的表或分区，按空分区个数倒序排序
-        
+        """Check tables or partitions with empty data, sorted by number of empty partitions in descending order
+
         Args:
-            limit: 返回结果数量限制
-            
+            limit: Limit on number of results returned
+
         Returns:
-            list: 空分区信息列表
+            list: List of empty partition information
         """
         try:
             query = """
@@ -960,10 +960,10 @@ class StarRocksDoctor:
             return []
 
     def check_single_replica_tables(self):
-        """检查单副本的表
-        
+        """Check tables with single replica
+
         Returns:
-            list: 单副本表信息列表
+            list: List of single replica table information
         """
         try:
             query = """
@@ -981,13 +981,13 @@ class StarRocksDoctor:
             return []
 
     def check_single_bucket_large_tables(self, size_gb=1):
-        """检查单bucket且数据量超过指定大小的表或分区
-        
+        """Check tables or partitions with single bucket and data size exceeding specified threshold
+
         Args:
-            size_gb: 数据量阈值（GB）
-            
+            size_gb: Data size threshold (GB)
+
         Returns:
-            list: 符合条件的表信息列表
+            list: List of tables meeting the criteria
         """
         try:
             query = """
@@ -1007,13 +1007,13 @@ class StarRocksDoctor:
             return []
 
     def check_unpartitioned_large_tables(self, size_gb=50):
-        """检查未分区且数据量超过指定大小的表
-        
+        """Check unpartitioned tables with data size exceeding specified threshold
+
         Args:
-            size_gb: 数据量阈值（GB）
-            
+            size_gb: Data size threshold (GB)
+
         Returns:
-            list: 符合条件的表信息列表
+            list: List of tables meeting the criteria
         """
         try:
             query = """
@@ -1034,19 +1034,19 @@ class StarRocksDoctor:
             return []
 
     def check_tables_without_index_disk(self):
-        """检查没有开启索引落盘的表
-        
+        """Check tables without persistent index enabled
+
         Returns:
-            list: 符合条件的表信息列表
+            list: List of tables meeting the criteria
         """
         try:
             query = """
                 WITH TableDataSize AS (
-                    -- 计算每个表的数据大小
+                    -- Calculate data size for each table
                     SELECT
                         pm.DB_NAME,
                         pm.TABLE_NAME,
-                        COALESCE(SUM(tbt.DATA_SIZE), 0) / (1024 * 1024 * 1024) AS total_data_size_gb  -- 转换为 GB
+                        COALESCE(SUM(tbt.DATA_SIZE), 0) / (1024 * 1024 * 1024) AS total_data_size_gb  -- Convert to GB
                     FROM
                         information_schema.partitions_meta pm
                     LEFT JOIN
@@ -1059,8 +1059,8 @@ class StarRocksDoctor:
                     tc.TABLE_SCHEMA AS "database_name",
                     tc.TABLE_NAME AS "table_name",
                     tc.properties,
-                    td.total_data_size_gb AS "data_size_gb",  -- 数据大小
-                    td.total_data_size_gb * 0.15 AS "estimated_memory_usage_gb"  -- 估算内存占用（假设为数据大小的 15%）
+                    td.total_data_size_gb AS "data_size_gb",  -- Data size
+                    td.total_data_size_gb * 0.15 AS "estimated_memory_usage_gb"  -- Estimated memory usage (assumed to be 15% of data size)
                 FROM
                     information_schema.tables_config tc
                 LEFT JOIN
@@ -1077,16 +1077,16 @@ class StarRocksDoctor:
             return []
 
     def check_large_tablets(self, size_gb=5):
-        """检查单个tablet数据量超过指定大小的表或分区
-        
+        """Check tables or partitions with single tablet data size exceeding specified threshold
+
         Args:
-            size_gb: 数据量阈值（GB）
-            
+            size_gb: Data size threshold (GB)
+
         Returns:
-            list: 符合条件的tablet信息列表
+            list: List of tablet information meeting the criteria
         """
         try:
-            # 首先尝试从 be_tablets 获取数据
+            # First, try to get data from be_tablets
             query = """
                 SELECT 
                     t.DB_NAME,
@@ -1099,9 +1099,9 @@ class StarRocksDoctor:
                 WHERE bt.DATA_SIZE > %s * 1024 * 1024 * 1024
             """
             result = self.execute_query(query, (size_gb,))
-            
+
             if not result:
-                # 如果从 be_tablets 获取失败，尝试从 show tablet 获取
+                # If getting from be_tablets fails, try to get from show tablet
                 tables = self.execute_query("""
                     SELECT DISTINCT TABLE_SCHEMA, TABLE_NAME 
                     FROM information_schema.tables_config
@@ -1113,7 +1113,7 @@ class StarRocksDoctor:
                     for tablet in tablets:
                         if tablet.get('DataSize'):
                             size = self._convert_to_mb(tablet['DataSize'])
-                            if size > size_gb * 1024:  # 转换为MB
+                            if size > size_gb * 1024:  # Convert to MB
                                 large_tablets.append({
                                     'DB_NAME': table['TABLE_SCHEMA'],
                                     'TABLE_NAME': table['TABLE_NAME'],
@@ -1128,13 +1128,13 @@ class StarRocksDoctor:
             return []
 
     def check_tablets_with_many_versions(self, version_threshold=900):
-        """检查tablet版本个数超过阈值的tablet
-        
+        """Check tablets with version count exceeding threshold
+
         Args:
-            version_threshold: 版本数阈值
-            
+            version_threshold: Version count threshold
+
         Returns:
-            list: 符合条件的tablet信息列表
+            list: List of tablet information meeting the criteria
         """
         try:
             query = """
@@ -1154,17 +1154,17 @@ class StarRocksDoctor:
             return []
 
     def check_small_tablets(self, size_mb=500, limit=100):
-        """检查单个tablet数据量小于指定大小的表或分区，按tablet个数排序
-        
+        """Check tables or partitions with single tablet data size smaller than specified threshold, sorted by tablet count
+
         Args:
-            size_mb: 数据量阈值（MB）
-            limit: 返回结果数量限制
-            
+            size_mb: Data size threshold (MB)
+            limit: Limit on number of results returned
+
         Returns:
-            list: 符合条件的表信息列表
+            list: List of table information meeting the criteria
         """
         try:
-            # 首先尝试从 be_tablets 获取数据
+            # First, try to get data from be_tablets
             query = """
                 SELECT 
                     t.DB_NAME,
@@ -1180,9 +1180,9 @@ class StarRocksDoctor:
                 LIMIT %s
             """
             result = self.execute_query(query, (size_mb, limit))
-            
+
             if not result:
-                # 如果从 be_tablets 获取失败，尝试从 show tablet 获取
+                # If getting from be_tablets fails, try to get from show tablet
                 tables = self.execute_query("""
                     SELECT DISTINCT TABLE_SCHEMA, TABLE_NAME 
                     FROM information_schema.tables_config
@@ -1208,8 +1208,8 @@ class StarRocksDoctor:
                             'small_tablet_count': small_count,
                             'tablet_ids': ','.join(map(str, tablet_ids))
                         }
-                
-                # 按small_tablet_count排序并返回前limit个结果
+
+                # Sort by small_tablet_count and return the first limit results
                 return sorted(small_tablets.values(), key=lambda x: x['small_tablet_count'], reverse=True)[:limit]
                 
             return result
@@ -1218,9 +1218,9 @@ class StarRocksDoctor:
             return []
 
     def get_yesterdays_tables(self):
-        """获取昨天新建的表信息"""
+        """Get tables created yesterday"""
         try:
-            # 获取昨天的日期字符串
+            # Get yesterday's date string
             yesterday = (datetime.now() - timedelta(days=1)).strftime('%Y-%m-%d')
             today = datetime.now().strftime('%Y-%m-%d')
             query = f"""
@@ -1310,7 +1310,7 @@ class StarRocksDoctor:
         try:
             # Find the manager directory by inspecting the drms process
             command = "ps aux | grep '[d]rms'"
-            # Using text=True for Python 3.7+
+            # Using universal_newlines=True for text output
             result = subprocess.run(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, check=False)
 
             if result.returncode != 0 or not result.stdout:
@@ -1318,7 +1318,7 @@ class StarRocksDoctor:
 
             process_line = result.stdout.strip().split('\n')[0]
 
-            # The command can have spaces. `ps aux` format: USER PID %CPU %MEM VSZ RSS TTY STAT START TIME COMMAND
+            # The command can have spaces. ps aux format: USER PID %CPU %MEM VSZ RSS TTY STAT START TIME COMMAND
             # The command starts at column 11.
             parts = process_line.split(None, 10)
             if len(parts) < 11:
@@ -1437,7 +1437,7 @@ class StarRocksDoctor:
             output = result.stdout
             error = result.stderr
 
-            # Log stderr unless it's a "file not found" error, which is common
+            # Log stderr unless it is a "file not found" error, which is common
             if error and "No such file or directory" not in error:
                 print(f"  Stderr from remote command: {error.strip()}")
 

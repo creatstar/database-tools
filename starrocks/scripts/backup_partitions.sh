@@ -1,31 +1,31 @@
       
 #!/bin/bash
 
-#数据库名
+# Database name
 db=xxx
-#fe ip，源集群
+# FE IP, source cluster
 fe_ip=xxx
-#root用户密码
+# Root user password
 password=xxx
-#需要备份的表
+# Table to backup
 tblName=xxx
-#分区名字，分区之间按照空格分开
+# Partition names, separated by space
 partitions=`mysql -h ${fe_ip} -uroot -P9030 -p${password} -e "use ${db};show partitions from ${tblName}" | awk 'NR!=1{print $2}'`
 partitionList=($partitions)
 #tableList=(${tables//,/ })
-#正在操作的表
+# Current partition being operated on
 partitionName=""
-#执行结果
+# Execution result
 showbackup=""
-#status状态是否为FINISHED
+# Whether status is FINISHED
 ifFinish=1
-#status 状态是否为 UPLOADING
+# Whether status is UPLOADING
 ifUpLoading=0
-#snapshot name
+# Snapshot name
 snapshotname=""
-#RepositoryName
+# Repository name
 repositoryName=xxx
-#间隔多久采集一次信息，默认10s
+# Interval for collecting information, default 10s
 interval=10
 
 for i in ${partitionList[@]}
@@ -69,7 +69,7 @@ for i in ${partitionList[@]}
             done
     done
 
-echo "所有表都backup完成！"
+echo "All partitions backup completed!"
 exit 0
 
     
